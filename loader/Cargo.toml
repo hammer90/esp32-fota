@@ -5,6 +5,7 @@ authors = ["hammer90 <hammer90@users.noreply.github.com>"]
 edition = "2021"
 resolver = "2"
 rust-version = "1.77"
+build = "build.rs"
 
 [[bin]]
 name = "loader"
@@ -33,4 +34,6 @@ esp-idf-svc = { version = "0.49.1", default-features = false, features = [
 esp-idf-sys = { version = "0.35.0" }
 
 [build-dependencies]
+anyhow = "1.0.98"
 embuild = "0.32.0"
+vergen-gitcl = { version = "1.0.0", features = ["build", "cargo", "rustc", "si"] }

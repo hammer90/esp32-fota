@@ -36,7 +36,9 @@ fn main() -> Result<()> {
     let statistics = mounted.statistics();
     info!("{:?}", statistics);
 
-    log::info!("Hello, world!");
+    log::info!("SdCard image loader");
+    log::info!("Version: {}", env!("VERGEN_GIT_SHA"));
+    log::info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
 
     Ok(())
 }
