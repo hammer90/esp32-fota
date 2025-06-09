@@ -1,7 +1,6 @@
 #![allow(clippy::single_component_path_imports)]
 
 use std::ffi::{c_void, CString};
-use std::sync::Arc;
 
 use anyhow::{bail, Result};
 use log::*;
@@ -135,7 +134,7 @@ impl<'a> Drop for SdmmcCard<'a> {
 }
 
 pub struct MountedFat<'a> {
-    _sdmmc_card: Arc<SdmmcCard<'a>>,
+    _sdmmc_card: SdmmcCard<'a>,
     card: *mut sdmmc_card_t,
     base_path: CString,
     drv: u8,
@@ -151,7 +150,7 @@ pub struct FatFsStatistics {
 }
 
 impl<'a> MountedFat<'a> {
-    pub fn mount(sdmmc_card: Arc<SdmmcCard<'a>>, mount_point: &str) -> Result<Self> {
+    pub fn mount(sdmmc_card: SdmmcCard<'a>, mount_point: &str) -> Result<Self> {
         unsafe {
             let card_size: u32 = std::mem::size_of::<sdmmc_card_t>()
                 .try_into()

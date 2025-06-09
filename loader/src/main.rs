@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::Result;
 use esp_idf_hal::prelude::*;
 use log::info;
@@ -26,7 +24,7 @@ fn main() -> Result<()> {
         d3: peripherals.pins.gpio13,
     };
 
-    let sd = Arc::new(SdmmcCard::new(pins)?);
+    let sd = SdmmcCard::new(pins)?;
     let size = sd.size();
     let read_block_len = sd.read_block_len();
     info!(
