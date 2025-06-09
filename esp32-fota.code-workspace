@@ -1,0 +1,20 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "loader"
+		},
+		{
+			"path": "server"
+		}
+	],
+	"settings": {
+		"rust-analyzer.linkedProjects": [
+			"./loader/Cargo.toml",
+			"./server/Cargo.toml"
+		],
+		"rust-analyzer.showUnlinkedFileNotification": false
+	}
+}
