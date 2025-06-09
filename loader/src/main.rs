@@ -1,3 +1,5 @@
+use std::fs::read_to_string;
+
 use anyhow::Result;
 use esp_idf_hal::prelude::*;
 use log::info;
@@ -39,6 +41,18 @@ fn main() -> Result<()> {
     log::info!("SdCard image loader");
     log::info!("Version: {}", env!("VERGEN_GIT_SHA"));
     log::info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
+
+    let current_version = read_to_string("/sd/firmware/current")?;
+    log::info!("current version: {}", current_version);
+
+    let target_version = read_to_string("/sd/firmware/target")?;
+    log::info!("target version: {}", target_version);
+
+    if current_version != target_version {
+        log::info!("versions are different, updating...");
+    } else {
+        log::info!("versions are equal, nothing to do");
+    }
 
     Ok(())
 }
