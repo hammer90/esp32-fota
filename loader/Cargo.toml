@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["hammer90 <hammer90@users.noreply.github.com>"]
 edition = "2021"
 resolver = "2"
-rust-version = "1.77"
+rust-version = "1.81"
 build = "build.rs"
 
 [package.metadata.espflash]
