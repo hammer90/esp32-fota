@@ -43,9 +43,11 @@ fn main() -> Result<()> {
     log::info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
 
     let current_version = read_to_string("/sd/firmware/current")?;
+    let current_version = current_version.trim();
     log::info!("current version: {}", current_version);
 
     let target_version = read_to_string("/sd/firmware/target")?;
+    let target_version = target_version.trim();
     log::info!("target version: {}", target_version);
 
     if current_version != target_version {
