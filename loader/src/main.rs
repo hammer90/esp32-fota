@@ -1,4 +1,4 @@
-use std::fs::read_to_string;
+use std::fs::{exists, read_to_string};
 
 use anyhow::Result;
 use esp_idf_hal::prelude::*;
@@ -52,6 +52,13 @@ fn main() -> Result<()> {
 
     if current_version != target_version {
         log::info!("versions are different, updating...");
+        let target_dir = format!("/sd/firmware/versions/{}", target_version);
+        if !exists(&target_dir)? {
+            log::info!("directory {} for version does not exist", target_dir);
+        }
+        let hash = read_to_string(format!("{}/hash", target_dir))?;
+        let hash = hash.trim();
+        log::info!("hash of new image: {}", hash);
     } else {
         log::info!("versions are equal, nothing to do");
     }
