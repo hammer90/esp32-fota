@@ -8,7 +8,7 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA, esp_partition_t,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
-use log::info;
+use log::{error, info};
 use sdcard::{MountedFat, SdPins, SdmmcCard};
 
 mod sdcard;
@@ -17,24 +17,24 @@ fn get_ota_partition() -> Result<esp_partition_t> {
     unsafe {
         let count = esp_ota_get_app_partition_count();
         if count != 1 {
-            log::error!("Unsupported number of OTA partitions: {} != 1", count);
+            error!("Unsupported number of OTA partitions: {} != 1", count);
             bail!("Unsupported number of OTA partitions: {} != 1", count);
         }
-        log::info!("Number of OTA partitions: {}", count);
+        info!("Number of OTA partitions: {}", count);
         let app_partition = esp_ota_get_running_partition();
-        log::info!("Current partition: {:?}", *app_partition);
+        info!("Current partition: {:?}", *app_partition);
         let ota_data_partition = esp_partition_find_first(
             esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
             esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
             std::ptr::null(),
         );
-        log::info!("OTA data partition: {:?}", *ota_data_partition);
+        info!("OTA data partition: {:?}", *ota_data_partition);
         let mut ota_state = 0;
-        log::info!(
+        info!(
             "get OTA state: {:?}",
             esp!(esp_ota_get_state_partition(app_partition, &mut ota_state))
         );
-        log::info!("OTA state: {}", ota_state);
+        info!("OTA state: {}", ota_state);
         let partition = esp_ota_get_next_update_partition(std::ptr::null());
         Ok(*partition)
     }
@@ -71,32 +71,32 @@ fn main() -> Result<()> {
     let statistics = mounted.statistics();
     info!("{:?}", statistics);
 
-    log::info!("SdCard image loader");
-    log::info!("Version: {}", env!("VERGEN_GIT_SHA"));
-    log::info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
+    info!("SdCard image loader");
+    info!("Version: {}", env!("VERGEN_GIT_SHA"));
+    info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
 
     let partition = get_ota_partition()?;
-    log::info!("Found OTA partition: {:?}", partition);
+    info!("Found OTA partition: {:?}", partition);
 
     let current_version = read_to_string("/sd/firmware/current")?;
     let current_version = current_version.trim();
-    log::info!("current version: {}", current_version);
+    info!("current version: {}", current_version);
 
     let target_version = read_to_string("/sd/firmware/target")?;
     let target_version = target_version.trim();
-    log::info!("target version: {}", target_version);
+    info!("target version: {}", target_version);
 
     if current_version != target_version {
-        log::info!("versions are different, updating...");
+        info!("versions are different, updating...");
         let target_dir = format!("/sd/firmware/versions/{}", target_version);
         if !exists(&target_dir)? {
-            log::info!("directory {} for version does not exist", target_dir);
+            info!("directory {} for version does not exist", target_dir);
         }
         let hash = read_to_string(format!("{}/hash", target_dir))?;
         let hash = hash.trim();
-        log::info!("hash of new image: {}", hash);
+        info!("hash of new image: {}", hash);
     } else {
-        log::info!("versions are equal, nothing to do");
+        info!("versions are equal, nothing to do");
     }
 
     Ok(())
