@@ -1,7 +1,16 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
 
 use anyhow::Result;
-use embeddable_rest_server::{HttpError, Request, Response, RestServer, SpawnedRestServer};
+use embeddable_rest_server::{
+    HandlerResult, HttpError, Request, RequestHandler, Response, RestServer, SpawnedRestServer,
+};
 use serde::Serialize;
 
 fn headers(max_age_minutes: u32, content_type: &str) -> Option<HashMap<String, String>> {
@@ -37,22 +46,42 @@ fn build_info() -> Result<Response, Response> {
     ))
 }
 
-fn handle_info(_: Request, _: Arc<i32>) -> Response {
+fn handle_info(_: Request, _: Arc<&AtomicBool>) -> Response {
     match build_info() {
         Ok(resp) => resp,
         Err(resp) => resp,
     }
 }
 
-pub fn server() -> Result<SpawnedRestServer, HttpError> {
+struct RestartHandler<'a> {
+    stop: Arc<&'a AtomicBool>,
+}
+
+impl<'a> RequestHandler for RestartHandler<'a> {
+    fn chunk(&mut self, _: Vec<u8>) -> HandlerResult {
+        HandlerResult::Continue
+    }
+
+    fn end(&mut self, _: Option<HashMap<String, String>>) -> Response {
+        self.stop.store(true, Ordering::Relaxed);
+        Response::fixed_string(204, None, "")
+    }
+}
+
+pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError> {
     let server = RestServer::new(
         "0.0.0.0".to_string(),
         80,
         1024,
-        0,
+        stop,
         Some(Duration::from_secs(1)),
     )?;
     let server = server.get("info", handle_info)?;
+    let server = server.post("restart", |_req, context| {
+        Box::new(RestartHandler {
+            stop: context.clone(),
+        })
+    })?;
 
     SpawnedRestServer::spawn(server, 8192)
 }

@@ -1,7 +1,11 @@
-use std::{thread, time::Duration};
+use std::{
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::Duration,
+};
 
 use anyhow::Result;
-use esp_idf_hal::prelude::*;
+use esp_idf_hal::{prelude::*, reset::restart};
 use esp_idf_svc::sntp;
 use log::info;
 use sdcard::{MountedFat, SdPins, SdmmcCard};
@@ -11,6 +15,8 @@ use wifi::wifi;
 mod sdcard;
 mod server;
 mod wifi;
+
+static STOP: AtomicBool = AtomicBool::new(false);
 
 fn main() -> Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -48,13 +54,16 @@ fn main() -> Result<()> {
     let _sntp = sntp::EspSntp::new_default()?;
     info!("SNTP initialized");
 
-    let server = server().unwrap();
+    let server = server(&STOP).unwrap();
 
     while !server.is_stopped() {
+        if STOP.load(Ordering::Relaxed) {
+            server.stop();
+        }
         thread::sleep(Duration::from_millis(100));
     }
 
     drop(mounted);
 
-    Ok(())
+    restart()
 }
