@@ -1,11 +1,44 @@
 use std::fs::{exists, read_to_string};
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use esp_idf_hal::prelude::*;
+use esp_idf_sys::{
+    esp, esp_ota_get_app_partition_count, esp_ota_get_next_update_partition,
+    esp_ota_get_running_partition, esp_ota_get_state_partition, esp_partition_find_first,
+    esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA, esp_partition_t,
+    esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
+};
 use log::info;
 use sdcard::{MountedFat, SdPins, SdmmcCard};
 
 mod sdcard;
+
+fn get_ota_partition() -> Result<esp_partition_t> {
+    unsafe {
+        let count = esp_ota_get_app_partition_count();
+        if count != 1 {
+            log::error!("Unsupported number of OTA partitions: {} != 1", count);
+            bail!("Unsupported number of OTA partitions: {} != 1", count);
+        }
+        log::info!("Number of OTA partitions: {}", count);
+        let app_partition = esp_ota_get_running_partition();
+        log::info!("Current partition: {:?}", *app_partition);
+        let ota_data_partition = esp_partition_find_first(
+            esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
+            esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
+            std::ptr::null(),
+        );
+        log::info!("OTA data partition: {:?}", *ota_data_partition);
+        let mut ota_state = 0;
+        log::info!(
+            "get OTA state: {:?}",
+            esp!(esp_ota_get_state_partition(app_partition, &mut ota_state))
+        );
+        log::info!("OTA state: {}", ota_state);
+        let partition = esp_ota_get_next_update_partition(std::ptr::null());
+        Ok(*partition)
+    }
+}
 
 fn main() -> Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -41,6 +74,9 @@ fn main() -> Result<()> {
     log::info!("SdCard image loader");
     log::info!("Version: {}", env!("VERGEN_GIT_SHA"));
     log::info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
+
+    let partition = get_ota_partition()?;
+    log::info!("Found OTA partition: {:?}", partition);
 
     let current_version = read_to_string("/sd/firmware/current")?;
     let current_version = current_version.trim();
