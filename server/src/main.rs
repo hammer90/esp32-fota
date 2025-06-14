@@ -65,5 +65,18 @@ fn main() -> Result<()> {
 
     drop(mounted);
 
+    info!("restarting in 20 seconds");
+    thread::sleep(Duration::from_secs(10));
+    info!("restarting in 10 seconds");
+    thread::sleep(Duration::from_secs(5));
+    info!("restarting in 5 seconds");
+    thread::sleep(Duration::from_secs(2));
+    info!("restarting in 3 seconds");
+    thread::sleep(Duration::from_secs(1));
+    info!("restarting in 2 seconds");
+    thread::sleep(Duration::from_secs(1));
+    info!("restarting in 1 seconds");
+    thread::sleep(Duration::from_secs(1));
+
     restart()
 }
