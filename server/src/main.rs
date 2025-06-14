@@ -1,4 +1,18 @@
-fn main() {
+use std::{thread, time::Duration};
+
+use anyhow::Result;
+use esp_idf_hal::prelude::*;
+use esp_idf_svc::sntp;
+use log::info;
+use sdcard::{MountedFat, SdPins, SdmmcCard};
+use server::server;
+use wifi::wifi;
+
+mod sdcard;
+mod server;
+mod wifi;
+
+fn main() -> Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
     // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
     esp_idf_svc::sys::link_patches();
@@ -6,5 +20,41 @@ fn main() {
     // Bind the log crate to the ESP Logging facilities
     esp_idf_svc::log::EspLogger::initialize_default();
 
-    log::info!("Hello, world!");
+    let peripherals = Peripherals::take()?;
+
+    let pins = SdPins {
+        cmd: peripherals.pins.gpio15,
+        clk: peripherals.pins.gpio14,
+        d0: peripherals.pins.gpio2,
+        d1: peripherals.pins.gpio4,
+        d2: peripherals.pins.gpio12,
+        d3: peripherals.pins.gpio13,
+    };
+
+    let sd = SdmmcCard::new(pins)?;
+    let size = sd.size();
+    let read_block_len = sd.read_block_len();
+    info!(
+        "card size: {} MB, read block size: {}",
+        size / (1024 * 1024),
+        read_block_len
+    );
+    let mounted = MountedFat::mount(sd, "/sd")?;
+    let statistics = mounted.statistics();
+    info!("{:?}", statistics);
+
+    let _wifi = wifi(peripherals.modem)?;
+
+    let _sntp = sntp::EspSntp::new_default()?;
+    info!("SNTP initialized");
+
+    let server = server().unwrap();
+
+    while !server.is_stopped() {
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    drop(mounted);
+
+    Ok(())
 }
