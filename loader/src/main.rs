@@ -1,14 +1,19 @@
-use std::fs::{exists, read_to_string};
+use std::{
+    ffi::c_void,
+    fs::{read_to_string, write, OpenOptions},
+    io::Read,
+};
 
 use anyhow::{bail, Result};
 use esp_idf_hal::prelude::*;
 use esp_idf_sys::{
-    esp, esp_ota_get_app_partition_count, esp_ota_get_next_update_partition,
-    esp_ota_get_running_partition, esp_ota_get_state_partition, esp_partition_find_first,
+    esp, esp_ota_begin, esp_ota_end, esp_ota_get_app_partition_count,
+    esp_ota_get_next_update_partition, esp_ota_get_running_partition, esp_ota_get_state_partition,
+    esp_ota_set_boot_partition, esp_ota_write, esp_partition_find_first, esp_partition_get_sha256,
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA, esp_partition_t,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
-use log::{error, info};
+use log::{error, info, warn};
 use sdcard::{MountedFat, SdPins, SdmmcCard};
 
 mod sdcard;
@@ -88,16 +93,56 @@ fn main() -> Result<()> {
 
     if current_version != target_version {
         info!("versions are different, updating...");
-        let target_dir = format!("/sd/firmware/versions/{}", target_version);
-        if !exists(&target_dir)? {
-            info!("directory {} for version does not exist", target_dir);
+
+        let mut image = OpenOptions::new()
+            .read(true)
+            .open(format!("/sd/firmware/versions/{}", target_version))?;
+
+        let len = image.metadata()?.len();
+        unsafe {
+            let mut handle = 0;
+            info!("Start flashing, image size: {}", len);
+            esp!(esp_ota_begin(&partition, len as usize, &mut handle))?;
+            const BLOCK_LEN: u64 = 4096;
+            let mut buf = [0; BLOCK_LEN as usize];
+            let count = len / BLOCK_LEN;
+            let reminder = len % BLOCK_LEN;
+            info!("Flashing with block size: {}", buf.len());
+            for _ in 0..count {
+                image.read_exact(&mut buf)?;
+                esp!(esp_ota_write(
+                    handle,
+                    buf.as_ptr() as *const c_void,
+                    BLOCK_LEN as usize
+                ))?;
+            }
+            let mut slice = &mut buf[0..reminder as usize];
+            image.read_exact(&mut slice)?;
+            esp!(esp_ota_write(
+                handle,
+                buf.as_ptr() as *const c_void,
+                reminder as usize
+            ))?;
+            info!("Finished flashing");
+            esp!(esp_ota_end(handle))?;
+            let mut sha = [0_u8; 32];
+            let hash_result = esp!(esp_partition_get_sha256(&partition, sha.as_mut_ptr()));
+            if let Err(e) = hash_result {
+                warn!("Failed to validate partition: {}", e);
+            }
+            info!("Setting boot partition");
+            esp!(esp_ota_set_boot_partition(&partition))?;
+            info!("Updating current version");
+            write("/sd/firmware/current", target_version)?;
         }
-        let hash = read_to_string(format!("{}/hash", target_dir))?;
-        let hash = hash.trim();
-        info!("hash of new image: {}", hash);
     } else {
         info!("versions are equal, nothing to do");
+        info!("Setting boot partition");
+        unsafe {
+            esp!(esp_ota_set_boot_partition(&partition))?;
+        }
     }
+    info!("All done");
 
     Ok(())
 }

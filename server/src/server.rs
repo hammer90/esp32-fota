@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    fs::{create_dir_all, File, OpenOptions},
+    fs::{File, OpenOptions},
     io::Write,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -76,27 +76,18 @@ struct FileWriter {
 }
 
 impl FileWriter {
-    fn open(version: &str, file_type: &str) -> Result<Box<Self>, String> {
-        let folder = format!("/sd/firmware/versions/{}", version);
-        create_dir_all(&folder).map_err(|e| format!("Failed to create dirs: {}", e))?;
+    fn open(version: Option<String>) -> Box<dyn RequestHandler> {
+        if version.is_none() {
+            return CancelHandler::new(400, None, "No version in path");
+        }
         let file = OpenOptions::new()
             .create(true)
             .truncate(true)
             .write(true)
-            .open(format!("{}/{}", folder, file_type))
-            .map_err(|e| format!("Failed to open file: {}", e))?;
-
-        Ok(Box::new(Self { file }))
-    }
-
-    fn new(version: Option<String>, file_type: &str) -> Box<dyn RequestHandler> {
-        if let Some(version) = version {
-            match Self::open(&version, file_type) {
-                Ok(handler) => handler,
-                Err(body) => CancelHandler::new(500, None, &body),
-            }
-        } else {
-            CancelHandler::new(400, None, "No version in path")
+            .open(format!("/sd/firmware/versions/{}", version.unwrap()));
+        match file {
+            Ok(file) => Box::new(Self { file }),
+            Err(e) => CancelHandler::new(500, None, &format!("Failed to open file: {}", e)),
         }
     }
 }
@@ -145,11 +136,8 @@ pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError>
             stop: context.clone(),
         })
     })?;
-    let server = server.post("firmware/:version/hash", |req, _| {
-        FileWriter::new(req.params.get("version").cloned(), "hash")
-    })?;
-    let server = server.post("firmware/:version/image", |req, _| {
-        FileWriter::new(req.params.get("version").cloned(), "image")
+    let server = server.post("firmware/:version", |req, _| {
+        FileWriter::open(req.params.get("version").cloned())
     })?;
 
     SpawnedRestServer::spawn(server, 8192)
