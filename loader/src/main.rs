@@ -1,6 +1,6 @@
 use std::{
     ffi::c_void,
-    fs::{read_to_string, write, OpenOptions},
+    fs::{exists, read_to_string, write, OpenOptions},
     io::Read,
 };
 
@@ -94,10 +94,17 @@ fn main() -> Result<()> {
     if current_version != target_version {
         info!("versions are different, updating...");
 
-        let mut image = OpenOptions::new()
-            .read(true)
-            .open(format!("/sd/firmware/versions/{}", target_version))?;
+        let target_file_name = format!("/sd/firmware/versions/{}", target_version);
+        info!("target firmware located in: {}", target_file_name);
 
+        match exists(&target_file_name) {
+            Ok(exists) => info!("file exists: {}", exists),
+            Err(e) => warn!("failed to check for file existence: {}", e),
+        }
+
+        let mut image = OpenOptions::new().read(true).open(target_file_name)?;
+
+        info!("file opened");
         let len = image.metadata()?.len();
         unsafe {
             let mut handle = 0;
@@ -143,6 +150,8 @@ fn main() -> Result<()> {
         }
     }
     info!("All done");
+
+    drop(mounted);
 
     restart();
 }
