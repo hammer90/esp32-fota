@@ -207,7 +207,7 @@ pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError>
     let server = server.post("restart", |_req, context| {
         RestartHandler::new(context.clone())
     })?;
-    let server = server.put("firmware/:version", |req, _| {
+    let server = server.post("firmware/:version", |req, _| {
         FileWriter::open(req.params.get("version").cloned())
     })?;
     let server = server.post("firmware/:version/activate", |req, context| {
