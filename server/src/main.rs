@@ -5,14 +5,13 @@ use std::{
 };
 
 use anyhow::Result;
+use esp32_sdcard::{MountedFat, SdPins, SdmmcCard};
 use esp_idf_hal::{prelude::*, reset::restart};
 use esp_idf_svc::sntp;
 use log::info;
-use sdcard::{MountedFat, SdPins, SdmmcCard};
 use server::server;
 use wifi::wifi;
 
-mod sdcard;
 mod server;
 mod wifi;
 

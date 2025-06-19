@@ -5,6 +5,7 @@ use std::{
 };
 
 use anyhow::{bail, Result};
+use esp32_sdcard::{MountedFat, SdPins, SdmmcCard};
 use esp_idf_hal::{prelude::*, reset::restart};
 use esp_idf_sys::{
     esp, esp_ota_begin, esp_ota_end, esp_ota_get_app_partition_count,
@@ -14,10 +15,7 @@ use esp_idf_sys::{
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
 use log::{error, info, warn};
-use sdcard::{MountedFat, SdPins, SdmmcCard};
 use sha2::{Digest, Sha256};
-
-mod sdcard;
 
 fn get_ota_partition() -> Result<esp_partition_t> {
     unsafe {
