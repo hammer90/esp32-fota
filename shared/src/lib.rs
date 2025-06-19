@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{bail, Result};
-use log::error;
+use log::{error, info};
 use sha2::{Digest, Sha256};
 
 pub fn fota_filename(version: &str) -> String {
@@ -58,5 +58,6 @@ pub fn verify_image(version: &str) -> Result<()> {
         }
     }
 
+    info!("image {} is valid", version);
     Ok(())
 }

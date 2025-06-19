@@ -176,5 +176,5 @@ pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError>
     })?;
     let server = server.post("firmware/:version/activate", discard_body!(handle_activate))?;
 
-    SpawnedRestServer::spawn(server, 8192)
+    SpawnedRestServer::spawn(server, 16384)
 }
