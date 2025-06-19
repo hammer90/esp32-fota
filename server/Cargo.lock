@@ -492,8 +492,8 @@ dependencies = [
 
 [[package]]
 name = "embeddable_rest_server"
-version = "0.1.0"
-source = "git+https://github.com/hammer90/embeddable-rest-server#3fa97a542787c78e5959247ed5c0e3b6629f57d4"
+version = "0.1.4"
+source = "git+https://github.com/hammer90/embeddable-rest-server#f374d014b9d98615024df79946e8f2680ee8b672"
 
 [[package]]
 name = "embedded-can"

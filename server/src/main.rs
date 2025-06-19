@@ -54,7 +54,7 @@ fn main() -> Result<()> {
     let _sntp = sntp::EspSntp::new_default()?;
     info!("SNTP initialized");
 
-    let server = server(&STOP).unwrap();
+    let server = server(&STOP)?;
 
     while !server.is_stopped() {
         if STOP.load(Ordering::Relaxed) {

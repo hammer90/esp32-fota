@@ -11,8 +11,8 @@ use std::{
 
 use anyhow::Result;
 use embeddable_rest_server::{
-    CancelHandler, HandlerResult, HttpError, Request, RequestHandler, Response, RestServer,
-    SpawnedRestServer,
+    discard_body, handle_result, CancelHandler, HandlerResult, HttpError, Request, RequestHandler,
+    Response, RestServer, SpawnedRestServer,
 };
 use esp_idf_sys::{
     esp, esp_partition_erase_range, esp_partition_find_first,
@@ -40,7 +40,7 @@ struct Info {
     rustc_semver: &'static str,
 }
 
-fn build_info() -> Result<Response, Response> {
+fn build_info(_: Request, _: Arc<&AtomicBool>) -> Result<Response, Response> {
     let info = Info {
         git_sha: env!("VERGEN_GIT_SHA"),
         rustc_semver: env!("VERGEN_RUSTC_SEMVER"),
@@ -54,32 +54,9 @@ fn build_info() -> Result<Response, Response> {
     ))
 }
 
-fn handle_info(_: Request, _: Arc<&AtomicBool>) -> Response {
-    match build_info() {
-        Ok(resp) => resp,
-        Err(resp) => resp,
-    }
-}
-
-struct RestartHandler {
-    stop: Arc<&'static AtomicBool>,
-}
-
-impl RestartHandler {
-    fn new(stop: Arc<&'static AtomicBool>) -> Box<Self> {
-        Box::new(Self { stop })
-    }
-}
-
-impl RequestHandler for RestartHandler {
-    fn chunk(&mut self, _: Vec<u8>) -> HandlerResult {
-        HandlerResult::Continue
-    }
-
-    fn end(&mut self, _: Option<HashMap<String, String>>) -> Response {
-        self.stop.store(true, Ordering::Relaxed);
-        Response::fixed_string(204, None, "")
-    }
+fn handle_restart(_: &Request, context: &Arc<&AtomicBool>) -> Response {
+    context.store(true, Ordering::Relaxed);
+    Response::fixed_string(204, None, "")
 }
 
 struct FileWriter {
@@ -137,62 +114,46 @@ impl RequestHandler for FileWriter {
     }
 }
 
-struct ActivateHandler {
-    stop: Arc<&'static AtomicBool>,
-    version: String,
-}
-
-impl ActivateHandler {
-    fn new(version: Option<String>, stop: Arc<&'static AtomicBool>) -> Box<dyn RequestHandler> {
-        if version.is_none() {
-            return CancelHandler::new(400, None, "No version in path");
-        }
-        let version = version.unwrap();
-        let file_name = file_for_version(&version);
-        if !exists(file_name).unwrap_or_default() {
-            return CancelHandler::new(404, None, &format!("Version {} does not exists", version));
-        }
-        Box::new(Self { stop, version })
+fn handle_activate(req: &Request, context: &Arc<&AtomicBool>) -> Response {
+    let version = req.params.get("version");
+    if version.is_none() {
+        return Response::fixed_string(400, None, "No version in path");
     }
-}
-
-impl RequestHandler for ActivateHandler {
-    fn chunk(&mut self, _: Vec<u8>) -> HandlerResult {
-        HandlerResult::Continue
+    let version = version.unwrap();
+    let file_name = file_for_version(&version);
+    if !exists(file_name).unwrap_or_default() {
+        return Response::fixed_string(404, None, &format!("Version {} does not exists", version));
     }
-
-    fn end(&mut self, _: Option<HashMap<String, String>>) -> Response {
-        if let Err(e) = write("/sd/firmware/target", &self.version) {
+    if let Err(e) = write("/sd/firmware/target", version) {
+        return Response::fixed_string(
+            500,
+            None,
+            &format!("Failed to write target version {}: {}", version, e),
+        );
+    }
+    unsafe {
+        let ota_data_partition = esp_partition_find_first(
+            esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
+            esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
+            std::ptr::null(),
+        );
+        if ota_data_partition.is_null() {
+            return Response::fixed_string(500, None, "Failed to find OTA data partition");
+        }
+        if let Err(e) = esp!(esp_partition_erase_range(
+            ota_data_partition,
+            0,
+            (*ota_data_partition).size as usize
+        )) {
             return Response::fixed_string(
                 500,
                 None,
-                &format!("Failed to write target version {}: {}", self.version, e),
+                &format!("Failed to erase OTA data partition: {}", e),
             );
         }
-        unsafe {
-            let ota_data_partition = esp_partition_find_first(
-                esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
-                esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
-                std::ptr::null(),
-            );
-            if ota_data_partition.is_null() {
-                return Response::fixed_string(500, None, "Failed to find OTA data partition");
-            }
-            if let Err(e) = esp!(esp_partition_erase_range(
-                ota_data_partition,
-                0,
-                (*ota_data_partition).size as usize
-            )) {
-                return Response::fixed_string(
-                    500,
-                    None,
-                    &format!("Failed to erase OTA data partition: {}", e),
-                );
-            }
-        }
-        self.stop.store(true, Ordering::Relaxed);
-        Response::fixed_string(204, None, "")
     }
+    context.store(true, Ordering::Relaxed);
+    Response::fixed_string(204, None, "")
 }
 
 pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError> {
@@ -203,16 +164,12 @@ pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError>
         stop,
         Some(Duration::from_secs(1)),
     )?;
-    let server = server.get("info", handle_info)?;
-    let server = server.post("restart", |_req, context| {
-        RestartHandler::new(context.clone())
-    })?;
+    let server = server.get("info", handle_result!(build_info))?;
+    let server = server.post("restart", discard_body!(handle_restart))?;
     let server = server.post("firmware/:version", |req, _| {
         FileWriter::open(req.params.get("version").cloned())
     })?;
-    let server = server.post("firmware/:version/activate", |req, context| {
-        ActivateHandler::new(req.params.get("version").cloned(), context.clone())
-    })?;
+    let server = server.post("firmware/:version/activate", discard_body!(handle_activate))?;
 
     SpawnedRestServer::spawn(server, 8192)
 }
