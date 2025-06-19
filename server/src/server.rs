@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    fs::{exists, write, File, OpenOptions},
+    fs::{File, OpenOptions},
     io::Write,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -20,6 +20,7 @@ use esp_idf_sys::{
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
 use serde::Serialize;
+use shared::{fota_filename, set_target_version, verify_image};
 
 fn headers(max_age_minutes: u32, content_type: &str) -> Option<HashMap<String, String>> {
     Some(HashMap::from([
@@ -61,10 +62,7 @@ fn handle_restart(_: &Request, context: &Arc<&AtomicBool>) -> Response {
 
 struct FileWriter {
     file: File,
-}
-
-fn file_for_version(version: &str) -> String {
-    format!("/sd/firmware/versions/{}", version)
+    version: String,
 }
 
 impl FileWriter {
@@ -72,13 +70,14 @@ impl FileWriter {
         if version.is_none() {
             return CancelHandler::new(400, None, "No version in path");
         }
+        let version = version.unwrap();
         let file = OpenOptions::new()
             .create(true)
             .truncate(true)
             .write(true)
-            .open(&file_for_version(&version.unwrap()));
+            .open(&fota_filename(&version));
         match file {
-            Ok(file) => Box::new(Self { file }),
+            Ok(file) => Box::new(Self { file, version }),
             Err(e) => CancelHandler::new(500, None, &format!("Failed to open file: {}", e)),
         }
     }
@@ -110,6 +109,13 @@ impl RequestHandler for FileWriter {
         if let Err(e) = close {
             return Response::fixed_string(500, None, &format!("Failed to sync: {}", e));
         }
+        if let Err(e) = verify_image(&self.version) {
+            return Response::fixed_string(
+                400,
+                None,
+                &format!("Invalid image {}: {}", self.version, e),
+            );
+        }
         Response::fixed_string(204, None, "")
     }
 }
@@ -120,11 +126,10 @@ fn handle_activate(req: &Request, context: &Arc<&AtomicBool>) -> Response {
         return Response::fixed_string(400, None, "No version in path");
     }
     let version = version.unwrap();
-    let file_name = file_for_version(&version);
-    if !exists(file_name).unwrap_or_default() {
-        return Response::fixed_string(404, None, &format!("Version {} does not exists", version));
+    if let Err(e) = verify_image(version) {
+        return Response::fixed_string(500, None, &format!("Invalid image {}: {}", version, e));
     }
-    if let Err(e) = write("/sd/firmware/target", version) {
+    if let Err(e) = set_target_version(version) {
         return Response::fixed_string(
             500,
             None,

@@ -1,7 +1,7 @@
 use std::{
     ffi::c_void,
-    fs::{read_to_string, write, File, OpenOptions},
-    io::{Read, Seek, SeekFrom},
+    fs::{write, OpenOptions},
+    io::Read,
 };
 
 use anyhow::{bail, Result};
@@ -15,7 +15,7 @@ use esp_idf_sys::{
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
 use log::{error, info, warn};
-use sha2::{Digest, Sha256};
+use shared::{fota_filename, get_current_version, get_target_version, verify_image};
 
 fn get_ota_partition() -> Result<esp_partition_t> {
     unsafe {
@@ -42,42 +42,6 @@ fn get_ota_partition() -> Result<esp_partition_t> {
         let partition = esp_ota_get_next_update_partition(std::ptr::null());
         Ok(*partition)
     }
-}
-
-fn verify_image(file: &mut File) -> Result<u64> {
-    let len = file.metadata()?.len();
-
-    const BLOCK_LEN: u64 = 4096;
-    let mut buf = [0; BLOCK_LEN as usize];
-
-    let app_len = len - 32; // last 256 bit of app image are the hash
-    let mut hasher = Sha256::new();
-    let count = app_len / BLOCK_LEN;
-    let reminder = app_len % BLOCK_LEN;
-
-    for _ in 0..count {
-        file.read_exact(&mut buf)?;
-        hasher.update(&buf);
-    }
-
-    let mut slice = &mut buf[0..reminder as usize];
-    file.read_exact(&mut slice)?;
-    hasher.update(&slice);
-
-    let cal_hash = hasher.finalize();
-    let mut actual_hash = [0; 32];
-    file.read_exact(&mut actual_hash)?;
-
-    file.seek(SeekFrom::Start(0))?;
-
-    for i in 0..32 {
-        if cal_hash[i] != actual_hash[i] {
-            error!("hashes are different, {:?} != {:?}", cal_hash, actual_hash);
-            bail!("corrupt image");
-        }
-    }
-
-    Ok(len)
 }
 
 fn main() -> Result<()> {
@@ -118,24 +82,23 @@ fn main() -> Result<()> {
     let partition = get_ota_partition()?;
     info!("Found OTA partition: {:?}", partition);
 
-    let current_version = read_to_string("/sd/firmware/current")?;
-    let current_version = current_version.trim();
+    let current_version = get_current_version()?;
     info!("current version: {}", current_version);
 
-    let target_version = read_to_string("/sd/firmware/target")?;
-    let target_version = target_version.trim();
+    let target_version = get_target_version()?;
     info!("target version: {}", target_version);
 
     if current_version != target_version {
         info!("versions are different, updating...");
 
-        let target_file_name = format!("/sd/firmware/versions/{}", target_version);
+        let target_file_name = fota_filename(&target_version);
         info!("target firmware located in: {}", target_file_name);
 
-        let mut image = OpenOptions::new().read(true).open(target_file_name)?;
-
         info!("Verifying image");
-        let len = verify_image(&mut image)?;
+        verify_image(&target_version)?;
+
+        let mut image = OpenOptions::new().read(true).open(target_file_name)?;
+        let len = image.metadata()?.len();
 
         unsafe {
             let mut handle = 0;
