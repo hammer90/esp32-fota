@@ -55,7 +55,7 @@ fn build_info(_: Request, _: Arc<&AtomicBool>) -> Result<Response, Response> {
     ))
 }
 
-fn handle_restart(_: &Request, context: &Arc<&AtomicBool>) -> Response {
+fn handle_restart(_: Request, context: Arc<&AtomicBool>) -> Response {
     context.store(true, Ordering::Relaxed);
     Response::fixed_string(204, None, "")
 }
@@ -75,7 +75,7 @@ impl FileWriter {
             .create(true)
             .truncate(true)
             .write(true)
-            .open(&fota_filename(&version));
+            .open(fota_filename(&version));
         match file {
             Ok(file) => Box::new(Self { file, version }),
             Err(e) => CancelHandler::new(500, None, &format!("Failed to open file: {}", e)),
@@ -120,7 +120,7 @@ impl RequestHandler for FileWriter {
     }
 }
 
-fn handle_activate(req: &Request, context: &Arc<&AtomicBool>) -> Response {
+fn handle_activate(req: Request, context: Arc<&AtomicBool>) -> Response {
     let version = req.params.get("version");
     if version.is_none() {
         return Response::fixed_string(400, None, "No version in path");
