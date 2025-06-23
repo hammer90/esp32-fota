@@ -39,12 +39,14 @@ fn headers(max_age_minutes: u32, content_type: &str) -> Option<HashMap<String, S
 struct Info {
     git_sha: &'static str,
     rustc_semver: &'static str,
+    package: &'static str,
 }
 
 fn build_info(_: Request, _: Arc<&AtomicBool>) -> Result<Response, Response> {
     let info = Info {
         git_sha: env!("VERGEN_GIT_SHA"),
         rustc_semver: env!("VERGEN_RUSTC_SEMVER"),
+        package: env!("CARGO_PKG_NAME"),
     };
     let body = serde_json::to_string_pretty(&info)
         .map_err(|e| Response::fixed_string(500, None, &format!("Failed to serialize: {}", e)))?;
