@@ -1,8 +1,31 @@
 use anyhow::Result;
-use axum::{routing::get, Json, Router};
+use axum::{
+    body::Bytes,
+    extract::{Path, Request},
+    http::StatusCode,
+    routing::{get, post},
+    BoxError, Json, Router,
+};
+use esp_idf_sys::{
+    esp, esp_partition_erase_range, esp_partition_find_first,
+    esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
+    esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
+};
+use futures_util::{Stream, TryStreamExt};
 use log::{error, info};
 use serde::Serialize;
+use shared::{fota_filename, set_target_version, verify_image};
+use std::{
+    io,
+    pin::pin,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 use tokio::runtime::Builder;
+use tokio::{fs::File, io::BufWriter, time::sleep};
+use tokio_util::io::StreamReader;
+
+static STOP: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Serialize)]
 struct Info {
@@ -20,16 +43,123 @@ async fn info() -> Json<Info> {
     Json(info)
 }
 
+async fn write_image(
+    Path(version): Path<String>,
+    request: Request,
+) -> Result<(), (StatusCode, String)> {
+    stream_to_file(&version, request.into_body().into_data_stream()).await
+}
+
+async fn stream_to_file<S, E>(version: &str, stream: S) -> Result<(), (StatusCode, String)>
+where
+    S: Stream<Item = Result<Bytes, E>>,
+    E: Into<BoxError>,
+{
+    if !path_is_valid(version) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid path".to_owned()));
+    }
+
+    async {
+        // Convert the stream into an `AsyncRead`.
+        let body_with_io_error = stream.map_err(io::Error::other);
+        let mut body_reader = pin!(StreamReader::new(body_with_io_error));
+
+        // Create the file. `File` implements `AsyncWrite`.
+        let path = fota_filename(version);
+        let mut file = BufWriter::new(File::create(path).await?);
+
+        // Copy the body into the file.
+        tokio::io::copy(&mut body_reader, &mut file).await?;
+
+        Ok::<_, io::Error>(())
+    }
+    .await
+    .map_err(|err| (StatusCode::INTERNAL_SERVER_ERROR, err.to_string()))
+}
+
+fn path_is_valid(path: &str) -> bool {
+    let path = std::path::Path::new(path);
+    let mut components = path.components().peekable();
+
+    if let Some(first) = components.peek() {
+        if !matches!(first, std::path::Component::Normal(_)) {
+            return false;
+        }
+    }
+
+    components.count() == 1
+}
+
+// attention: this call is blocking...
+async fn activate_image(Path(version): Path<String>) -> Result<(), (StatusCode, String)> {
+    if let Err(e) = verify_image(&version) {
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Invalid image {}: {}", version, e),
+        ));
+    }
+    if let Err(e) = set_target_version(&version) {
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to write target version {}: {}", version, e),
+        ));
+    }
+    unsafe {
+        let ota_data_partition = esp_partition_find_first(
+            esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
+            esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
+            std::ptr::null(),
+        );
+        if ota_data_partition.is_null() {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to find OTA data partition".to_owned(),
+            ));
+        }
+        if let Err(e) = esp!(esp_partition_erase_range(
+            ota_data_partition,
+            0,
+            (*ota_data_partition).size as usize
+        )) {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to erase OTA data partition: {}", e),
+            ));
+        }
+        STOP.store(true, Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+async fn restart() {
+    STOP.store(true, Ordering::Relaxed);
+}
+
+async fn wait_for_stop() {
+    while !STOP.load(Ordering::Relaxed) {
+        sleep(Duration::from_millis(100)).await;
+    }
+}
+
 async fn inner_server() -> Result<()> {
-    let app = Router::new().route("/info", get(info));
+    let app = Router::new()
+        .route("/info", get(info))
+        .route("/firmware/{version}", post(write_image))
+        .route("/firmware/{version}/activate", post(activate_image))
+        .route("/restart", post(restart));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:80").await?;
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(wait_for_stop())
+        .await?;
     Ok(())
 }
 
 fn start_in_runtime() -> Result<()> {
-    let rt = Builder::new_current_thread().enable_io().build()?;
+    let rt = Builder::new_current_thread()
+        .enable_time()
+        .enable_io()
+        .build()?;
     rt.block_on(inner_server())
 }
 
