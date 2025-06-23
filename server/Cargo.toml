@@ -24,7 +24,7 @@ default = []
 experimental = ["esp-idf-svc/experimental"]
 
 [dependencies]
-anyhow = {version = "1.0.98", features = ["backtrace"]}
+anyhow = { version = "1.0.98", features = ["backtrace"] }
 log = "0.4.27"
 embedded-svc = "0.28.1"
 embeddable_rest_server = { git = "https://github.com/hammer90/embeddable-rest-server" }

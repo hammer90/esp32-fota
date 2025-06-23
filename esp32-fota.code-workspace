@@ -4,6 +4,9 @@
 			"path": "."
 		},
 		{
+			"path": "axum-server"
+		},
+		{
 			"path": "loader"
 		},
 		{
@@ -15,6 +18,7 @@
 	],
 	"settings": {
 		"rust-analyzer.linkedProjects": [
+			"./axum-server/Cargo.toml",
 			"./loader/Cargo.toml",
 			"./server/Cargo.toml",
 			"./shared/Cargo.toml"
