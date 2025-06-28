@@ -1,6 +1,6 @@
 use std::{
     ffi::c_void,
-    fs::{write, OpenOptions},
+    fs::{write, File, OpenOptions},
     io::Read,
 };
 
@@ -44,14 +44,15 @@ fn get_ota_partition() -> Result<esp_partition_t> {
     }
 }
 
-fn main() -> Result<()> {
-    // It is necessary to call this function once. Otherwise some patches to the runtime
-    // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
-    esp_idf_svc::sys::link_patches();
+struct State<'a> {
+    mounted: MountedFat<'a>,
+    target_version: String,
+    partition: esp_partition_t,
+    image: File,
+    len: u64,
+}
 
-    // Bind the log crate to the ESP Logging facilities
-    esp_idf_svc::log::EspLogger::initialize_default();
-
+fn non_critical_section<'a>() -> Result<Option<State<'a>>> {
     let peripherals = Peripherals::take()?;
 
     let pins = SdPins {
@@ -97,55 +98,113 @@ fn main() -> Result<()> {
         info!("Verifying image");
         verify_image(&target_version)?;
 
-        let mut image = OpenOptions::new().read(true).open(target_file_name)?;
+        let image = OpenOptions::new().read(true).open(target_file_name)?;
         let len = image.metadata()?.len();
 
-        unsafe {
-            let mut handle = 0;
-            info!("Start flashing, image size: {}", len);
-            esp!(esp_ota_begin(&partition, len as usize, &mut handle))?;
-            const BLOCK_LEN: u64 = 4096;
-            let mut buf = [0; BLOCK_LEN as usize];
-            let count = len / BLOCK_LEN;
-            let reminder = len % BLOCK_LEN;
-            info!("Flashing with block size: {}", buf.len());
-            for _ in 0..count {
-                image.read_exact(&mut buf)?;
-                esp!(esp_ota_write(
-                    handle,
-                    buf.as_ptr() as *const c_void,
-                    BLOCK_LEN as usize
-                ))?;
-            }
-            let mut slice = &mut buf[0..reminder as usize];
-            image.read_exact(&mut slice)?;
-            esp!(esp_ota_write(
-                handle,
-                buf.as_ptr() as *const c_void,
-                reminder as usize
-            ))?;
-            info!("Finished flashing");
-            esp!(esp_ota_end(handle))?;
-            let mut sha = [0_u8; 32];
-            let hash_result = esp!(esp_partition_get_sha256(&partition, sha.as_mut_ptr()));
-            if let Err(e) = hash_result {
-                warn!("Failed to validate partition: {}", e);
-            }
-            info!("Setting boot partition");
-            esp!(esp_ota_set_boot_partition(&partition))?;
-            info!("Updating current version");
-            write("/sd/firmware/current", target_version)?;
-        }
+        Ok(Some(State {
+            mounted,
+            target_version,
+            partition,
+            image,
+            len,
+        }))
     } else {
         info!("versions are equal, nothing to do");
         info!("Setting boot partition");
         unsafe {
             esp!(esp_ota_set_boot_partition(&partition))?;
         }
+        Ok(None)
+    }
+}
+
+fn set_boot_partition() {
+    unsafe {
+        let partition = esp_ota_get_next_update_partition(std::ptr::null());
+        if partition.is_null() {
+            error!("Failed to find ota partition");
+        }
+        info!("Setting boot partition");
+        if let Err(e) = esp!(esp_ota_set_boot_partition(partition)) {
+            error!("Failed to set boot partition: {}", e);
+        }
+    }
+}
+
+fn critical_section(
+    partition: esp_partition_t,
+    target_version: String,
+    mut image: File,
+    len: u64,
+) -> Result<()> {
+    unsafe {
+        let mut handle = 0;
+        info!("Start flashing, image size: {}", len);
+        esp!(esp_ota_begin(&partition, len as usize, &mut handle))?;
+        const BLOCK_LEN: u64 = 4096;
+        let mut buf = [0; BLOCK_LEN as usize];
+        let count = len / BLOCK_LEN;
+        let reminder = len % BLOCK_LEN;
+        info!("Flashing with block size: {}", buf.len());
+        for _ in 0..count {
+            image.read_exact(&mut buf)?;
+            esp!(esp_ota_write(
+                handle,
+                buf.as_ptr() as *const c_void,
+                BLOCK_LEN as usize
+            ))?;
+        }
+        let slice = &mut buf[0..reminder as usize];
+        image.read_exact(slice)?;
+        esp!(esp_ota_write(
+            handle,
+            buf.as_ptr() as *const c_void,
+            reminder as usize
+        ))?;
+        info!("Finished flashing");
+        esp!(esp_ota_end(handle))?;
+        let mut sha = [0_u8; 32];
+        let hash_result = esp!(esp_partition_get_sha256(&partition, sha.as_mut_ptr()));
+        if let Err(e) = hash_result {
+            warn!("Failed to validate partition: {}", e);
+        }
+        info!("Setting boot partition");
+        esp!(esp_ota_set_boot_partition(&partition))?;
+        info!("Updating current version");
+        write("/sd/firmware/current", target_version)?;
+    }
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    // It is necessary to call this function once. Otherwise some patches to the runtime
+    // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
+    esp_idf_svc::sys::link_patches();
+
+    // Bind the log crate to the ESP Logging facilities
+    esp_idf_svc::log::EspLogger::initialize_default();
+
+    let non_critical_result = non_critical_section();
+    match non_critical_result {
+        Err(e) => {
+            error!("Failed to initialize: {}", e);
+            set_boot_partition();
+        }
+        Ok(None) => (),
+        Ok(Some(state)) => {
+            let critical_result = critical_section(
+                state.partition,
+                state.target_version,
+                state.image,
+                state.len,
+            );
+            if let Err(e) = critical_result {
+                error!("Failed to flash image, flash is in a broken state: {}", e);
+            }
+            drop(state.mounted);
+        }
     }
     info!("All done");
-
-    drop(mounted);
 
     restart();
 }
