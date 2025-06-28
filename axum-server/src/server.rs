@@ -155,6 +155,7 @@ async fn inner_server() -> Result<()> {
         .route("/restart", post(restart));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:80").await?;
+    info!("starting server");
     axum::serve(listener, app)
         .with_graceful_shutdown(wait_for_stop())
         .await?;
