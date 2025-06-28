@@ -14,7 +14,7 @@ use esp_idf_sys::{
 use futures_util::{Stream, TryStreamExt};
 use log::{error, info};
 use serde::Serialize;
-use shared::{fota_filename, set_target_version, verify_image};
+use shared::{fota_filename, set_target_version, verify_image_async};
 use std::{
     io,
     pin::pin,
@@ -47,7 +47,13 @@ async fn write_image(
     Path(version): Path<String>,
     request: Request,
 ) -> Result<(), (StatusCode, String)> {
-    stream_to_file(&version, request.into_body().into_data_stream()).await
+    stream_to_file(&version, request.into_body().into_data_stream()).await?;
+    verify_image_async(&version).await.map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Invalid image {}: {}", version, e),
+        )
+    })
 }
 
 async fn stream_to_file<S, E>(version: &str, stream: S) -> Result<(), (StatusCode, String)>
@@ -90,9 +96,8 @@ fn path_is_valid(path: &str) -> bool {
     components.count() == 1
 }
 
-// attention: this call is blocking...
 async fn activate_image(Path(version): Path<String>) -> Result<(), (StatusCode, String)> {
-    if let Err(e) = verify_image(&version) {
+    if let Err(e) = verify_image_async(&version).await {
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("Invalid image {}: {}", version, e),

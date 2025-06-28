@@ -1724,6 +1724,7 @@ dependencies = [
  "anyhow",
  "log",
  "sha2",
+ "tokio",
 ]
 
 [[package]]
