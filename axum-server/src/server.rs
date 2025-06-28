@@ -173,7 +173,7 @@ fn start_in_runtime() -> Result<()> {
 pub fn server() -> Result<()> {
     let handle =
         std::thread::Builder::new()
-            .stack_size(65536)
+            .stack_size(32768)
             .spawn(move || match start_in_runtime() {
                 Ok(_) => info!("server exited"),
                 Err(e) => error!("server failed {}", e),
