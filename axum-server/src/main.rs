@@ -1,40 +1,15 @@
 use std::{thread, time::Duration};
 
-use anyhow::{bail, Result};
+use anyhow::Result;
 use esp32_sdcard::{MountedFat, SdPins, SdmmcCard};
 use esp_idf_hal::{prelude::*, reset::restart};
 use esp_idf_svc::sntp;
-use esp_idf_sys::{
-    esp, esp_partition_erase_range, esp_partition_find_first,
-    esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
-    esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
-};
 use log::info;
 use server::server;
 use wifi::wifi;
 
 mod server;
 mod wifi;
-
-fn delete_ota_data_partition() -> Result<()> {
-    unsafe {
-        let ota_data_partition = esp_partition_find_first(
-            esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
-            esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
-            std::ptr::null(),
-        );
-        if ota_data_partition.is_null() {
-            bail!("no OTA data partition");
-        }
-        esp!(esp_partition_erase_range(
-            ota_data_partition,
-            0,
-            (*ota_data_partition).size as usize
-        ))?;
-        info!("erased OTA data partition");
-        Ok(())
-    }
-}
 
 fn main() -> Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -43,9 +18,6 @@ fn main() -> Result<()> {
 
     // Bind the log crate to the ESP Logging facilities
     esp_idf_svc::log::EspLogger::initialize_default();
-
-    // ensure loaded is executed on next reboot, simplifies switching to next iteration of firmware as long as there is no endpoint for it
-    delete_ota_data_partition()?;
 
     #[allow(clippy::needless_update)]
     {
