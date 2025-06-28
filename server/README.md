@@ -21,3 +21,8 @@ Activate with
 ```
 curl -v -X POST fota-server/firmware/<version>/activate -d ""
 ```
+
+Force a boot into loader with
+```
+espflash erase-parts --partition-table ../loader/partitions.csv otadata
+```
