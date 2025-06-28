@@ -48,6 +48,7 @@ async fn write_image(
     request: Request,
 ) -> Result<(), (StatusCode, String)> {
     stream_to_file(&version, request.into_body().into_data_stream()).await?;
+    info!("new image written {}", version);
     verify_image_async(&version).await.map_err(|e| {
         (
             StatusCode::BAD_REQUEST,
