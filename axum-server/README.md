@@ -1,0 +1,23 @@
+Generate image with
+
+```
+espflash save-image -T ../loader/partitions.csv --target-app-partition ota_0 --chip esp32 target/xtensa-esp32-espidf/debug/axum-server axum-server.bin
+```
+
+Upload with
+
+```
+curl -v -X POST fota-server/firmware/<version> --data-binary "@axum-server.bin" -H "Content-Type: application/octet-stream"
+```
+
+Note that the following might upload incomplete data
+
+```
+curl -v -X POST fota-server/firmware/<version> -d @server.bin -H "Content-Type: application/octet-stream"
+```
+
+Activate with
+
+```
+curl -v -X POST fota-server/firmware/<version>/activate -d ""
+```
