@@ -183,6 +183,7 @@ fn load_tokio_config() -> Result<TokioConfig> {
 
 pub fn server() -> Result<()> {
     let config = load_tokio_config()?;
+    info!("loaded config: {:?}", config);
     let handle = std::thread::Builder::new()
         .stack_size(config.stack_size)
         .spawn(move || match start_in_runtime() {
