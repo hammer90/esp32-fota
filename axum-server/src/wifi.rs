@@ -25,8 +25,7 @@ struct WifiConfig {
 
 fn load_wifi_config() -> Result<WifiConfig> {
     let file = read_to_string("/sd/config/wifi.ron")?;
-    let config: WifiConfig = ron::from_str(&file)?;
-    Ok(config)
+    Ok(ron::from_str(&file)?)
 }
 
 pub fn wifi(

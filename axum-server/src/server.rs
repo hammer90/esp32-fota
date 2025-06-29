@@ -13,9 +13,10 @@ use esp_idf_sys::{
 };
 use futures_util::{Stream, TryStreamExt};
 use log::{error, info};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use shared::{fota_filename, set_target_version, verify_image_async};
 use std::{
+    fs::read_to_string,
     io,
     pin::pin,
     sync::atomic::{AtomicBool, Ordering},
@@ -170,14 +171,24 @@ fn start_in_runtime() -> Result<()> {
     rt.block_on(inner_server())
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+struct TokioConfig {
+    stack_size: usize,
+}
+
+fn load_tokio_config() -> Result<TokioConfig> {
+    let file = read_to_string("/sd/config/tokio.ron")?;
+    Ok(ron::from_str(&file)?)
+}
+
 pub fn server() -> Result<()> {
-    let handle =
-        std::thread::Builder::new()
-            .stack_size(32768)
-            .spawn(move || match start_in_runtime() {
-                Ok(_) => info!("server exited"),
-                Err(e) => error!("server failed {}", e),
-            })?;
+    let config = load_tokio_config()?;
+    let handle = std::thread::Builder::new()
+        .stack_size(config.stack_size)
+        .spawn(move || match start_in_runtime() {
+            Ok(_) => info!("server exited"),
+            Err(e) => error!("server failed {}", e),
+        })?;
     handle
         .join()
         .map_err(|e| {
