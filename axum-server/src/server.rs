@@ -23,7 +23,7 @@ use std::{
     time::Duration,
 };
 use tokio::runtime::Builder;
-use tokio::{fs::File, io::BufWriter, time::sleep};
+use tokio::{fs::File, time::sleep};
 use tokio_util::io::StreamReader;
 
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -74,10 +74,10 @@ where
 
         // Create the file. `File` implements `AsyncWrite`.
         let path = fota_filename(version);
-        let mut file = BufWriter::new(File::create(path).await?);
+        let mut file = File::create(path).await?;
 
         // Copy the body into the file.
-        tokio::io::copy(&mut body_reader, &mut file).await?;
+        tokio::io::copy_buf(&mut body_reader, &mut file).await?;
 
         Ok::<_, io::Error>(())
     }
