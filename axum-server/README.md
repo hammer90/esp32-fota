@@ -13,7 +13,7 @@ curl -v -X POST fota-server/firmware/<version> --data-binary "@axum-server.bin" 
 Note that the following might upload incomplete data
 
 ```
-curl -v -X POST fota-server/firmware/<version> -d @server.bin -H "Content-Type: application/octet-stream"
+curl -v -X POST fota-server/firmware/<version> -d @axum-server.bin -H "Content-Type: application/octet-stream"
 ```
 
 Activate with
