@@ -46,11 +46,11 @@ pub fn wifi(
     }))?;
 
     let sta_netif = EspNetif::new_with_conf(&NetifConfiguration {
-        ip_configuration: IpConfiguration::Client(IpClientConfiguration::DHCP(
+        ip_configuration: Some(IpConfiguration::Client(IpClientConfiguration::DHCP(
             DHCPClientSettings {
                 hostname: Some("fota-server".try_into().unwrap()),
             },
-        )),
+        ))),
         ..NetifStack::Sta.default_configuration()
     })?;
     let ap_netif = EspNetif::new(NetifStack::Ap)?;

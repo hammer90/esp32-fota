@@ -24,17 +24,17 @@ default = []
 experimental = ["esp-idf-svc/experimental"]
 
 [dependencies]
-anyhow = { version = "1.0.98", features = ["backtrace"] }
-log = "0.4.27"
+anyhow = { version = "1.0.100", features = ["backtrace"] }
+log = "0.4.28"
 embedded-svc = "0.28.1"
 embeddable_rest_server = { git = "https://github.com/hammer90/embeddable-rest-server" }
 esp32-sdcard = { git = "https://github.com/hammer90/esp32-sdcard" }
-esp-idf-hal = "0.44.1"
-esp-idf-svc = { version = "0.49.1", default-features = false, features = [
+esp-idf-hal = "0.45.2"
+esp-idf-svc = { version = "0.51.0", default-features = false, features = [
     "binstart",
     "std",
 ] }
-esp-idf-sys = { version = "0.35.0" }
+esp-idf-sys = { version = "0.36.1" }
 heapless = "0.8.0"
 ron = "0.10.1"
 serde = { version = "1.0.219", features = ["derive"] }
@@ -42,6 +42,6 @@ serde_json = "1.0.140"
 shared = { path = "../shared" }
 
 [build-dependencies]
-anyhow = "1.0.98"
-embuild = "0.32.0"
+anyhow = "1.0.100"
+embuild = "0.33.0"
 vergen-gitcl = { version = "1.0.0", features = ["build", "cargo", "rustc", "si"] }
