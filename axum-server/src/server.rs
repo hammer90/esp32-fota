@@ -205,10 +205,11 @@ async fn inner_server() -> Result<()> {
     Ok(())
 }
 
-fn start_in_runtime() -> Result<()> {
+fn start_in_runtime(thread_stack_size: usize) -> Result<()> {
     let rt = Builder::new_current_thread()
         .enable_time()
         .enable_io()
+        .thread_stack_size(thread_stack_size)
         .build()?;
     rt.block_on(inner_server())
 }
@@ -216,6 +217,7 @@ fn start_in_runtime() -> Result<()> {
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 struct TokioConfig {
     stack_size: usize,
+    thread_stack_size: usize,
 }
 
 fn load_tokio_config() -> Result<TokioConfig> {
@@ -228,7 +230,7 @@ pub fn server() -> Result<()> {
     info!("loaded config: {:?}", config);
     let handle = std::thread::Builder::new()
         .stack_size(config.stack_size)
-        .spawn(move || match start_in_runtime() {
+        .spawn(move || match start_in_runtime(config.thread_stack_size) {
             Ok(_) => info!("server exited"),
             Err(e) => error!("server failed {}", e),
         })?;
