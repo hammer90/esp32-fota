@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    fs::{File, OpenOptions},
+    fs::{read_dir, File, OpenOptions},
     io::Write,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -19,6 +19,7 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
+use log::{info, warn};
 use serde::Serialize;
 use shared::{fota_filename, set_target_version, verify_image};
 
@@ -60,6 +61,47 @@ fn build_info(_: Request, _: Arc<&AtomicBool>) -> Result<Response, Response> {
 fn handle_restart(_: Request, context: Arc<&AtomicBool>) -> Response {
     context.store(true, Ordering::Relaxed);
     Response::fixed_string(204, None, "")
+}
+
+fn build_firmware_list(_: Request, _: Arc<&AtomicBool>) -> Result<Response, Response> {
+    let entries = read_dir("/sd/firmware/versions")
+        .map_err(|e| Response::fixed_string(500, None, &format!("Failed to read dir: {}", e)))?;
+
+    let mut files = vec![];
+    for entry in entries {
+        let entry = entry.map_err(|e| {
+            Response::fixed_string(500, None, &format!("Failed to access entry: {}", e))
+        })?;
+        let meta = entry.metadata().map_err(|e| {
+            Response::fixed_string(
+                500,
+                None,
+                &format!(
+                    "Failed to read metadata for {}: {}",
+                    entry.path().display(),
+                    e
+                ),
+            )
+        })?;
+
+        if meta.is_file() {
+            let file_name = entry.file_name();
+            if let Some(file_name) = file_name.to_str() {
+                files.push(file_name.to_owned());
+            } else {
+                warn!("Failed to convert {}", entry.path().display());
+            }
+        } else {
+            info!("{} is not a file", entry.path().display());
+        }
+    }
+    let body = serde_json::to_string_pretty(&files)
+        .map_err(|e| Response::fixed_string(500, None, &format!("Failed to serialize: {}", e)))?;
+    Ok(Response::fixed_string(
+        200,
+        headers(60, "application/json"),
+        &body,
+    ))
 }
 
 struct FileWriter {
@@ -173,6 +215,7 @@ pub fn server(stop: &'static AtomicBool) -> Result<SpawnedRestServer, HttpError>
     )?;
     let server = server.get("info", handle_result!(build_info))?;
     let server = server.post("restart", discard_body!(handle_restart))?;
+    let server = server.get("firmware", handle_result!(build_firmware_list))?;
     let server = server.post("firmware/:version", |req, _| {
         FileWriter::open(req.params.get("version").cloned())
     })?;
