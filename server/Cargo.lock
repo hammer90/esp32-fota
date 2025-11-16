@@ -745,8 +745,8 @@ dependencies = [
 
 [[package]]
 name = "esp32-sdcard"
-version = "0.2.1"
-source = "git+https://github.com/hammer90/esp32-sdcard#6957f7ea71ec7fb942e94d8006e984ae5f49d9b8"
+version = "0.3.0"
+source = "git+https://github.com/hammer90/esp32-sdcard#c2a33d597a84a7c3009ed9d8a406d74048c5d9d5"
 dependencies = [
  "anyhow",
  "embuild",
