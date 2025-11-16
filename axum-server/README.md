@@ -1,7 +1,7 @@
 Generate image with
 
 ```
-espflash save-image -T ../loader/partitions.csv --target-app-partition ota_0 --chip esp32 target/xtensa-esp32-espidf/debug/axum-server axum-server.bin
+espflash save-image --partition-table ../loader/partitions.csv --target-app-partition ota_0 --chip esp32 target/xtensa-esp32-espidf/debug/axum-server axum-server.bin
 ```
 
 Upload with
