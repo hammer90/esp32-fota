@@ -12,7 +12,7 @@ use esp_idf_sys::{
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
 use futures_util::{Stream, TryStreamExt};
-use log::{error, info};
+use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
 use shared::{fota_filename, set_target_version, verify_image_async};
 use std::{
@@ -42,6 +42,47 @@ async fn info() -> Json<Info> {
         package: env!("CARGO_PKG_NAME"),
     };
     Json(info)
+}
+
+async fn list() -> Result<Json<Vec<String>>, (StatusCode, String)> {
+    let mut files = vec![];
+    let mut entries = tokio::fs::read_dir("/sd/firmware/versions")
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to read dir: {}", e),
+            )
+        })?;
+    while let Some(entry) = entries.next_entry().await.map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to access entry: {}", e),
+        )
+    })? {
+        let meta = entry.metadata().await.map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!(
+                    "Failed to read metadata for {}, {}",
+                    entry.path().display(),
+                    e
+                ),
+            )
+        })?;
+
+        if meta.is_file() {
+            let file_name = entry.file_name();
+            if let Some(file_name) = file_name.to_str() {
+                files.push(file_name.to_owned());
+            } else {
+                warn!("Failed to convert {}", entry.path().display());
+            }
+        } else {
+            info!("{} is not a file", entry.path().display());
+        }
+    }
+    Ok(Json(files))
 }
 
 async fn write_image(
@@ -151,6 +192,7 @@ async fn wait_for_stop() {
 async fn inner_server() -> Result<()> {
     let app = Router::new()
         .route("/info", get(info))
+        .route("/firmware", get(list))
         .route("/firmware/{version}", post(write_image))
         .route("/firmware/{version}/activate", post(activate_image))
         .route("/restart", post(restart));
