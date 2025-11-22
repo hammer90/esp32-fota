@@ -146,13 +146,13 @@ dependencies = [
  "esp-idf-svc",
  "esp-idf-sys",
  "esp32-sdcard",
+ "fota_utils",
  "futures-util",
  "heapless",
  "log",
  "ron",
  "serde",
  "serde_json",
- "shared",
  "tokio",
  "tokio-util",
  "vergen-gitcl",
@@ -865,6 +865,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e13624c2627564efccf4934284bdd98cbaa14e79b0b5a141218e507b3a823456"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "fota_utils"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "sha2",
+ "tokio",
 ]
 
 [[package]]
@@ -1707,16 +1717,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "digest",
-]
-
-[[package]]
-name = "shared"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "log",
- "sha2",
- "tokio",
 ]
 
 [[package]]

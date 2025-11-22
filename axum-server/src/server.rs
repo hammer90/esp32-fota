@@ -11,10 +11,10 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
+use fota_utils::{fota_filename, set_target_version, verify_image_async};
 use futures_util::{Stream, TryStreamExt};
 use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
-use shared::{fota_filename, set_target_version, verify_image_async};
 use std::{
     fs::read_to_string,
     io,

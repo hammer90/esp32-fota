@@ -35,11 +35,11 @@ esp-idf-svc = { version = "0.51.0", default-features = false, features = [
     "std",
 ] }
 esp-idf-sys = { version = "0.36.1" }
+fota_utils = { path = "../fota_utils" }
 heapless = "0.8.0"
 ron = "0.10.1"
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = "1.0.140"
-shared = { path = "../shared" }
 
 [build-dependencies]
 anyhow = "1.0.100"

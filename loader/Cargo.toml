@@ -36,7 +36,7 @@ esp-idf-svc = { version = "0.51.0", default-features = false, features = [
     "std",
 ] }
 esp-idf-sys = { version = "0.36.1" }
-shared = { path = "../shared" }
+fota_utils = { path = "../fota_utils" }
 
 [build-dependencies]
 anyhow = "1.0.100"

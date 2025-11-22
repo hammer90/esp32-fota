@@ -780,6 +780,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
+name = "fota_utils"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "sha2",
+]
+
+[[package]]
 name = "fs_at"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1468,12 +1477,12 @@ dependencies = [
  "esp-idf-svc",
  "esp-idf-sys",
  "esp32-sdcard",
+ "fota_utils",
  "heapless",
  "log",
  "ron",
  "serde",
  "serde_json",
- "shared",
  "vergen-gitcl",
 ]
 
@@ -1486,15 +1495,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "digest",
-]
-
-[[package]]
-name = "shared"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "log",
- "sha2",
 ]
 
 [[package]]

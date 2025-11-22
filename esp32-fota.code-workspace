@@ -13,7 +13,7 @@
 			"path": "server"
 		},
 		{
-			"path": "shared"
+			"path": "fota_utils"
 		}
 	],
 	"settings": {
@@ -21,7 +21,7 @@
 			"./axum-server/Cargo.toml",
 			"./loader/Cargo.toml",
 			"./server/Cargo.toml",
-			"./shared/Cargo.toml"
+			"./fota_utils/Cargo.toml"
 		],
 		"rust-analyzer.showUnlinkedFileNotification": false
 	}

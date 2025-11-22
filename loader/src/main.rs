@@ -14,8 +14,8 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA, esp_partition_t,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
+use fota_utils::{fota_filename, get_current_version, get_target_version, verify_image};
 use log::{error, info, warn};
-use shared::{fota_filename, get_current_version, get_target_version, verify_image};
 
 fn get_ota_partition() -> Result<esp_partition_t> {
     unsafe {

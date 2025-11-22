@@ -19,9 +19,9 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
+use fota_utils::{fota_filename, set_target_version, verify_image};
 use log::{info, warn};
 use serde::Serialize;
-use shared::{fota_filename, set_target_version, verify_image};
 
 fn headers(max_age_minutes: u32, content_type: &str) -> Option<HashMap<String, String>> {
     Some(HashMap::from([
