@@ -67,10 +67,14 @@ fn non_critical_section<'a>() -> Result<Option<State<'a>>> {
     let sd = SdmmcCard::new(pins)?;
     let size = sd.size();
     let read_block_len = sd.read_block_len();
+    let sector_size = sd.sector_size();
+    let sector_count = sd.sector_count();
     info!(
-        "card size: {} MB, read block size: {}",
+        "card size: {} MB, read block size: {}, sector size: {}, sector count: {}",
         size / (1024 * 1024),
-        read_block_len
+        read_block_len,
+        sector_size,
+        sector_count,
     );
     let mounted = MountedFat::mount(sd, "/sd")?;
     let statistics = mounted.statistics();
