@@ -25,7 +25,7 @@ experimental = ["esp-idf-svc/experimental"]
 
 [dependencies]
 anyhow = { version = "1.0.100", features = ["backtrace"] }
-axum = "0.8.4"
+axum = { version = "0.8.4", default-features = false, features = ["http1", "json", "matched-path", "original-uri", "tokio"] }
 log = "0.4.28"
 embedded-svc = "0.28.1"
 esp32-sdcard = { git = "https://github.com/hammer90/esp32-sdcard" }
