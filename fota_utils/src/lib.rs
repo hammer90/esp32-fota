@@ -98,3 +98,51 @@ pub fn verify_image(version: &str) -> Result<()> {
     info!("image {} is valid", version);
     Ok(())
 }
+
+pub fn verify_image_read(reader: &mut dyn Read) -> Result<()> {
+    const BLOCK_LEN: usize = 4096;
+    const TAIL_LEN: usize = 32;
+    let mut buf = [0; BLOCK_LEN];
+    let mut tail = [0; TAIL_LEN];
+    let mut first_block = true;
+    let mut hasher = Sha256::new();
+
+    loop {
+        let len = reader.read(&mut buf)?;
+        if first_block {
+            if len < TAIL_LEN {
+                bail!("File to short");
+            }
+            first_block = false;
+            tail.clone_from_slice(&buf[len - TAIL_LEN..len]);
+            hasher.update(&buf[..len - TAIL_LEN]);
+        } else {
+            // other blocks
+            if len == 0 {
+                // last block
+                break;
+            }
+            if len < TAIL_LEN {
+                // possible last block
+                hasher.update(&tail[..len]);
+                tail.rotate_left(len);
+                (&mut tail[TAIL_LEN - len..]).copy_from_slice(&buf[0..len]);
+            } else {
+                hasher.update(&tail);
+                tail.clone_from_slice(&buf[len - TAIL_LEN..len]);
+                hasher.update(&buf[..len - TAIL_LEN]);
+            }
+        }
+    }
+
+    let cal_hash = hasher.finalize();
+    for i in 0..TAIL_LEN {
+        if cal_hash[i] != tail[i] {
+            error!("hashes are different, {:#x} != {:?}", cal_hash, tail);
+            bail!("corrupt image");
+        }
+    }
+
+    info!("image is valid");
+    Ok(())
+}
