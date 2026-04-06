@@ -11,7 +11,7 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
-use fota_utils::{fota_filename, set_target_version, verify_image_async};
+use fota_utils::{fota_filename, fota_versions_dir, set_target_version, verify_image_async};
 use futures_util::{Stream, TryStreamExt};
 use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
@@ -46,7 +46,7 @@ async fn info() -> Json<Info> {
 
 async fn list() -> Result<Json<Vec<String>>, (StatusCode, String)> {
     let mut files = vec![];
-    let mut entries = tokio::fs::read_dir("/sd/firmware/versions")
+    let mut entries = tokio::fs::read_dir(fota_versions_dir())
         .await
         .map_err(|e| {
             (

@@ -19,7 +19,7 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
-use fota_utils::{fota_filename, set_target_version, verify_image};
+use fota_utils::{fota_filename, fota_versions_dir, set_target_version, verify_image};
 use log::{info, warn};
 use serde::Serialize;
 
@@ -64,7 +64,7 @@ fn handle_restart(_: Request, context: Arc<&AtomicBool>) -> Response {
 }
 
 fn build_firmware_list(_: Request, _: Arc<&AtomicBool>) -> Result<Response, Response> {
-    let entries = read_dir("/sd/firmware/versions")
+    let entries = read_dir(fota_versions_dir())
         .map_err(|e| Response::fixed_string(500, None, &format!("Failed to read dir: {}", e)))?;
 
     let mut files = vec![];

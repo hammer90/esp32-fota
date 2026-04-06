@@ -6,20 +6,32 @@ use std::{
 use log::{error, info};
 use sha2::{Digest, Sha256};
 
+pub fn fota_base_dir() -> String {
+    "/sd/firmware".to_owned()
+}
+
+pub fn fota_versions_dir() -> String {
+    format!("{}/versions", fota_base_dir())
+}
+
 pub fn fota_filename(version: &str) -> String {
-    format!("/sd/firmware/versions/{}", version)
+    format!("{}/{}", fota_versions_dir(), version)
 }
 
 pub fn get_current_version() -> Result<String, FotaImageError> {
-    Ok(read_to_string("/sd/firmware/current")?.trim().to_owned())
+    Ok(read_to_string(format!("{}/current", fota_base_dir()))?
+        .trim()
+        .to_owned())
 }
 
 pub fn get_target_version() -> Result<String, FotaImageError> {
-    Ok(read_to_string("/sd/firmware/target")?.trim().to_owned())
+    Ok(read_to_string(format!("{}/target", fota_base_dir()))?
+        .trim()
+        .to_owned())
 }
 
 pub fn set_target_version(version: &str) -> Result<(), FotaImageError> {
-    write("/sd/firmware/target", version)?;
+    write(format!("{}/target", fota_base_dir()), version)?;
     Ok(())
 }
 
