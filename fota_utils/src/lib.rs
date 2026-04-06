@@ -85,7 +85,7 @@ pub async fn verify_image_async(version: &str) -> Result<(), FotaImageError> {
 
 #[cfg(feature = "async")]
 pub async fn verify_image_async_read(
-    reader: &mut (dyn tokio::io::AsyncRead + Unpin),
+    reader: &mut (dyn tokio::io::AsyncRead + Unpin + Send),
 ) -> Result<(), FotaImageError> {
     use tokio::io::AsyncReadExt;
 
