@@ -3,7 +3,6 @@ use std::{
     io::Read,
 };
 
-use anyhow::{bail, Result};
 use log::{error, info};
 use sha2::{Digest, Sha256};
 
@@ -11,21 +10,42 @@ pub fn fota_filename(version: &str) -> String {
     format!("/sd/firmware/versions/{}", version)
 }
 
-pub fn get_current_version() -> Result<String> {
+pub fn get_current_version() -> Result<String, FotaImageError> {
     Ok(read_to_string("/sd/firmware/current")?.trim().to_owned())
 }
 
-pub fn get_target_version() -> Result<String> {
+pub fn get_target_version() -> Result<String, FotaImageError> {
     Ok(read_to_string("/sd/firmware/target")?.trim().to_owned())
 }
 
-pub fn set_target_version(version: &str) -> Result<()> {
+pub fn set_target_version(version: &str) -> Result<(), FotaImageError> {
     write("/sd/firmware/target", version)?;
     Ok(())
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum FotaImageError {
+    Io(std::io::ErrorKind),
+    TooShort,
+    InvalidHash,
+}
+
+impl std::fmt::Display for FotaImageError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self)
+    }
+}
+
+impl std::error::Error for FotaImageError {}
+
+impl From<std::io::Error> for FotaImageError {
+    fn from(value: std::io::Error) -> Self {
+        Self::Io(value.kind())
+    }
+}
+
 #[cfg(feature = "async")]
-pub async fn verify_image_async(version: &str) -> Result<()> {
+pub async fn verify_image_async(version: &str) -> Result<(), FotaImageError> {
     use tokio::{fs::File, io::AsyncReadExt};
 
     let mut file = File::open(fota_filename(version)).await?;
@@ -55,7 +75,7 @@ pub async fn verify_image_async(version: &str) -> Result<()> {
     for i in 0..32 {
         if cal_hash[i] != actual_hash[i] {
             error!("hashes are different, {:?} != {:?}", cal_hash, actual_hash);
-            bail!("corrupt image");
+            return Err(FotaImageError::InvalidHash);
         }
     }
 
@@ -66,7 +86,7 @@ pub async fn verify_image_async(version: &str) -> Result<()> {
 #[cfg(feature = "async")]
 pub async fn verify_image_async_read(
     reader: &mut (dyn tokio::io::AsyncRead + Unpin),
-) -> Result<()> {
+) -> Result<(), FotaImageError> {
     use tokio::io::AsyncReadExt;
 
     const BLOCK_LEN: usize = 4096;
@@ -80,7 +100,7 @@ pub async fn verify_image_async_read(
         let len = reader.read(&mut buf).await?;
         if first_block {
             if len < TAIL_LEN {
-                bail!("File to short");
+                return Err(FotaImageError::TooShort);
             }
             first_block = false;
             tail.clone_from_slice(&buf[len - TAIL_LEN..len]);
@@ -108,7 +128,7 @@ pub async fn verify_image_async_read(
     for i in 0..TAIL_LEN {
         if cal_hash[i] != tail[i] {
             error!("hashes are different, {:#x} != {:?}", cal_hash, tail);
-            bail!("corrupt image");
+            return Err(FotaImageError::InvalidHash);
         }
     }
 
@@ -116,7 +136,7 @@ pub async fn verify_image_async_read(
     Ok(())
 }
 
-pub fn verify_image(version: &str) -> Result<()> {
+pub fn verify_image(version: &str) -> Result<(), FotaImageError> {
     let mut file = OpenOptions::new().read(true).open(fota_filename(version))?;
     let len = file.metadata()?.len();
 
@@ -144,7 +164,7 @@ pub fn verify_image(version: &str) -> Result<()> {
     for i in 0..32 {
         if cal_hash[i] != actual_hash[i] {
             error!("hashes are different, {:?} != {:?}", cal_hash, actual_hash);
-            bail!("corrupt image");
+            return Err(FotaImageError::InvalidHash);
         }
     }
 
@@ -152,7 +172,7 @@ pub fn verify_image(version: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn verify_image_read(reader: &mut dyn Read) -> Result<()> {
+pub fn verify_image_read(reader: &mut dyn Read) -> Result<(), FotaImageError> {
     const BLOCK_LEN: usize = 4096;
     const TAIL_LEN: usize = 32;
     let mut buf = [0; BLOCK_LEN];
@@ -164,7 +184,7 @@ pub fn verify_image_read(reader: &mut dyn Read) -> Result<()> {
         let len = reader.read(&mut buf)?;
         if first_block {
             if len < TAIL_LEN {
-                bail!("File to short");
+                return Err(FotaImageError::TooShort);
             }
             first_block = false;
             tail.clone_from_slice(&buf[len - TAIL_LEN..len]);
@@ -192,7 +212,7 @@ pub fn verify_image_read(reader: &mut dyn Read) -> Result<()> {
     for i in 0..TAIL_LEN {
         if cal_hash[i] != tail[i] {
             error!("hashes are different, {:#x} != {:?}", cal_hash, tail);
-            bail!("corrupt image");
+            return Err(FotaImageError::InvalidHash);
         }
     }
 

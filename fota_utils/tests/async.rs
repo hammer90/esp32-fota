@@ -1,6 +1,6 @@
 use tokio::fs::File;
 
-use fota_utils::verify_image_async_read;
+use fota_utils::{verify_image_async_read, FotaImageError};
 
 // use 'cargo test --features "async" to run this file
 
@@ -10,7 +10,7 @@ async fn short() {
 
     let result = verify_image_async_read(&mut file).await;
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[tokio::test]
@@ -19,7 +19,7 @@ async fn oneblock() {
 
     let result = verify_image_async_read(&mut file).await;
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[tokio::test]
@@ -28,7 +28,7 @@ async fn fourbytes() {
 
     let result = verify_image_async_read(&mut file).await;
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[tokio::test]
@@ -37,7 +37,7 @@ async fn blockstart() {
 
     let result = verify_image_async_read(&mut file).await;
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[tokio::test]
@@ -46,7 +46,7 @@ async fn real_server() {
 
     let result = verify_image_async_read(&mut file).await;
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[tokio::test]
@@ -55,5 +55,23 @@ async fn real_axum_server() {
 
     let result = verify_image_async_read(&mut file).await;
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
+}
+
+#[tokio::test]
+async fn invalid_hash() {
+    let mut file = File::open("tests/assets/invalid.bin").await.unwrap();
+
+    let result = verify_image_async_read(&mut file).await;
+
+    assert_eq!(result, Err(FotaImageError::InvalidHash));
+}
+
+#[tokio::test]
+async fn too_short() {
+    let mut file = File::open("tests/assets/tooshort.bin").await.unwrap();
+
+    let result = verify_image_async_read(&mut file).await;
+
+    assert_eq!(result, Err(FotaImageError::TooShort));
 }

@@ -1,6 +1,6 @@
 use std::fs::OpenOptions;
 
-use fota_utils::verify_image_read;
+use fota_utils::{verify_image_read, FotaImageError};
 
 #[test]
 fn short() {
@@ -11,7 +11,7 @@ fn short() {
 
     let result = verify_image_read(&mut file);
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn oneblock() {
 
     let result = verify_image_read(&mut file);
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn fourbytes() {
 
     let result = verify_image_read(&mut file);
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn blockstart() {
 
     let result = verify_image_read(&mut file);
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn real_server() {
 
     let result = verify_image_read(&mut file);
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
 }
 
 #[test]
@@ -71,5 +71,29 @@ fn real_axum_server() {
 
     let result = verify_image_read(&mut file);
 
-    assert!(result.is_ok());
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn invalid_hash() {
+    let mut file = OpenOptions::new()
+        .read(true)
+        .open("tests/assets/invalid.bin")
+        .unwrap();
+
+    let result = verify_image_read(&mut file);
+
+    assert_eq!(result, Err(FotaImageError::InvalidHash));
+}
+
+#[test]
+fn too_short() {
+    let mut file = OpenOptions::new()
+        .read(true)
+        .open("tests/assets/tooshort.bin")
+        .unwrap();
+
+    let result = verify_image_read(&mut file);
+
+    assert_eq!(result, Err(FotaImageError::TooShort));
 }
