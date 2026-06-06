@@ -8,6 +8,10 @@ use anyhow::Result;
 use esp32_sdcard::{MountedFat, SdPins, SdmmcCard};
 use esp_idf_hal::{prelude::*, reset::restart};
 use esp_idf_svc::sntp;
+use esp_idf_sys::{
+    esp, esp_ota_get_running_partition, esp_ota_get_state_partition,
+    esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY, esp_ota_mark_app_valid_cancel_rollback,
+};
 use log::info;
 use server::server;
 use wifi::wifi;
@@ -16,6 +20,22 @@ mod server;
 mod wifi;
 
 static STOP: AtomicBool = AtomicBool::new(false);
+
+pub fn mark_ota_valid() {
+    unsafe {
+        let app_partition = esp_ota_get_running_partition();
+        let mut ota_state = 0;
+        let result = esp!(esp_ota_get_state_partition(app_partition, &mut ota_state));
+        info!("get OTA state: {:?}", result);
+        info!("OTA state for current partition: {}", ota_state);
+        if result.is_err() || ota_state == esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY {
+            esp_ota_mark_app_valid_cancel_rollback();
+            info!("Marked app as functional");
+        } else {
+            info!("Already marked as functional, skipping");
+        }
+    }
+}
 
 fn main() -> Result<()> {
     // It is necessary to call this function once. Otherwise some patches to the runtime
@@ -59,6 +79,19 @@ fn main() -> Result<()> {
 
     let server = server(&STOP)?;
 
+    for _ in 0..100 {
+        if STOP.load(Ordering::Relaxed) {
+            server.stop();
+        }
+        if server.is_stopped() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    if !server.is_stopped() {
+        // is the server is stable for 10s, mark ota as valid
+        mark_ota_valid();
+    }
     while !server.is_stopped() {
         if STOP.load(Ordering::Relaxed) {
             server.stop();

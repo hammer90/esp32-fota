@@ -7,7 +7,9 @@ use axum::{
     BoxError, Json, Router,
 };
 use esp_idf_sys::{
-    esp, esp_partition_erase_range, esp_partition_find_first,
+    esp, esp_ota_get_running_partition, esp_ota_get_state_partition,
+    esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY, esp_ota_mark_app_valid_cancel_rollback,
+    esp_partition_erase_range, esp_partition_find_first,
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
@@ -225,6 +227,22 @@ fn load_tokio_config() -> Result<TokioConfig> {
     Ok(ron::from_str(&file)?)
 }
 
+pub fn mark_ota_valid() {
+    unsafe {
+        let app_partition = esp_ota_get_running_partition();
+        let mut ota_state = 0;
+        let result = esp!(esp_ota_get_state_partition(app_partition, &mut ota_state));
+        info!("get OTA state: {:?}", result);
+        info!("OTA state for current partition: {}", ota_state);
+        if result.is_err() || ota_state == esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY {
+            esp_ota_mark_app_valid_cancel_rollback();
+            info!("Marked app as functional");
+        } else {
+            info!("Already marked as functional, skipping");
+        }
+    }
+}
+
 pub fn server() -> Result<()> {
     let config = load_tokio_config()?;
     info!("loaded config: {:?}", config);
@@ -234,6 +252,16 @@ pub fn server() -> Result<()> {
             Ok(_) => info!("server exited"),
             Err(e) => error!("server failed {}", e),
         })?;
+    for _ in 0..100 {
+        if handle.is_finished() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if !handle.is_finished() {
+        // is the server is stable for 10s, mark ota as valid
+        mark_ota_valid();
+    }
     handle
         .join()
         .map_err(|e| {

@@ -2,6 +2,8 @@ use std::{
     ffi::c_void,
     fs::{write, File, OpenOptions},
     io::Read,
+    thread::sleep,
+    time::Duration,
 };
 
 use anyhow::{bail, Result};
@@ -10,6 +12,9 @@ use esp_idf_hal::{prelude::*, reset::restart};
 use esp_idf_sys::{
     esp, esp_ota_begin, esp_ota_end, esp_ota_get_app_partition_count,
     esp_ota_get_next_update_partition, esp_ota_get_running_partition, esp_ota_get_state_partition,
+    esp_ota_img_states_t_ESP_OTA_IMG_ABORTED, esp_ota_img_states_t_ESP_OTA_IMG_INVALID,
+    esp_ota_img_states_t_ESP_OTA_IMG_NEW, esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY,
+    esp_ota_img_states_t_ESP_OTA_IMG_UNDEFINED, esp_ota_img_states_t_ESP_OTA_IMG_VALID,
     esp_ota_set_boot_partition, esp_ota_write, esp_partition_find_first, esp_partition_get_sha256,
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA, esp_partition_t,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
@@ -17,7 +22,25 @@ use esp_idf_sys::{
 use fota_utils::{fota_filename, get_current_version, get_target_version, verify_image};
 use log::{error, info, warn};
 
-fn get_ota_partition() -> Result<esp_partition_t> {
+fn ota_state_to_string(ota_state: u32) -> &'static str {
+    match ota_state {
+        #[allow(non_upper_case_globals)]
+        esp_ota_img_states_t_ESP_OTA_IMG_NEW => "new",
+        #[allow(non_upper_case_globals)]
+        esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY => "pending",
+        #[allow(non_upper_case_globals)]
+        esp_ota_img_states_t_ESP_OTA_IMG_VALID => "valid",
+        #[allow(non_upper_case_globals)]
+        esp_ota_img_states_t_ESP_OTA_IMG_INVALID => "invalid",
+        #[allow(non_upper_case_globals)]
+        esp_ota_img_states_t_ESP_OTA_IMG_ABORTED => "aborted",
+        #[allow(non_upper_case_globals)]
+        esp_ota_img_states_t_ESP_OTA_IMG_UNDEFINED => "undefined",
+        _ => "unknown",
+    }
+}
+
+fn get_ota_partition() -> Result<(esp_partition_t, u32)> {
     unsafe {
         let count = esp_ota_get_app_partition_count();
         if count != 1 {
@@ -38,9 +61,24 @@ fn get_ota_partition() -> Result<esp_partition_t> {
             "get OTA state: {:?}",
             esp!(esp_ota_get_state_partition(app_partition, &mut ota_state))
         );
-        info!("OTA state: {}", ota_state);
+        info!(
+            "OTA state of current partition: {} ({})",
+            ota_state_to_string(ota_state),
+            ota_state
+        );
+
         let partition = esp_ota_get_next_update_partition(std::ptr::null());
-        Ok(*partition)
+        info!("OTA partition: {:?}", *partition);
+        info!(
+            "get OTA state: {:?}",
+            esp!(esp_ota_get_state_partition(app_partition, &mut ota_state))
+        );
+        info!(
+            "OTA state of OTA partition: {} ({})",
+            ota_state_to_string(ota_state),
+            ota_state
+        );
+        Ok((*partition, ota_state))
     }
 }
 
@@ -84,8 +122,7 @@ fn non_critical_section<'a>() -> Result<Option<State<'a>>> {
     info!("Version: {}", env!("VERGEN_GIT_SHA"));
     info!("Rust-Version: {}", env!("VERGEN_RUSTC_SEMVER"));
 
-    let partition = get_ota_partition()?;
-    info!("Found OTA partition: {:?}", partition);
+    let (partition, ota_state) = get_ota_partition()?;
 
     let current_version = get_current_version()?;
     info!("current version: {}", current_version);
@@ -114,6 +151,15 @@ fn non_critical_section<'a>() -> Result<Option<State<'a>>> {
         }))
     } else {
         info!("versions are equal, nothing to do");
+        if ota_state == esp_ota_img_states_t_ESP_OTA_IMG_ABORTED {
+            info!("no version update but last failed");
+            info!("waiting 60s");
+            sleep(Duration::from_secs(30));
+            info!("waiting 30s");
+            sleep(Duration::from_secs(20));
+            info!("waiting 10s");
+            sleep(Duration::from_secs(10));
+        }
         info!("Setting boot partition");
         unsafe {
             esp!(esp_ota_set_boot_partition(&partition))?;
