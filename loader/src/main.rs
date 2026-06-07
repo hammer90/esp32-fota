@@ -71,7 +71,7 @@ fn get_ota_partition() -> Result<(esp_partition_t, u32)> {
         info!("OTA partition: {:?}", *partition);
         info!(
             "get OTA state: {:?}",
-            esp!(esp_ota_get_state_partition(app_partition, &mut ota_state))
+            esp!(esp_ota_get_state_partition(partition, &mut ota_state))
         );
         info!(
             "OTA state of OTA partition: {} ({})",
