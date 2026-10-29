@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["hammer90 <hammer90@users.noreply.github.com>"]
 edition = "2021"
 resolver = "2"
-rust-version = "1.81"
+rust-version = "1.96"
 build = "build.rs"
 
 [package.metadata.espflash]
@@ -27,18 +27,18 @@ default = []
 experimental = ["esp-idf-svc/experimental"]
 
 [dependencies]
-anyhow = {version = "1.0.100", features = ["backtrace"]}
-log = "0.4.28"
+anyhow = { version = "1.0.104", features = ["backtrace"] }
+log = "0.4.34"
 esp32-sdcard = { git = "https://github.com/hammer90/esp32-sdcard" }
-esp-idf-hal ={ version = "0.45.2" }
-esp-idf-svc = { version = "0.51.0", default-features = false, features = [
+esp-idf-hal = "0.47.0"
+esp-idf-svc = { version = "0.53.0", default-features = false, features = [
     "binstart",
     "std",
 ] }
-esp-idf-sys = { version = "0.36.1" }
+esp-idf-sys = "0.38.1"
 fota_utils = { path = "../fota_utils" }
 
 [build-dependencies]
-anyhow = "1.0.100"
-embuild = "0.33.0"
-vergen-gitcl = { version = "1.0.0", features = ["build", "cargo", "rustc", "si"] }
+anyhow = "1.0.104"
+embuild = "0.33.7"
+vergen-gitcl = { version = "10.0.3", features = ["build", "cargo", "rustc", "si"] }

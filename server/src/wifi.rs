@@ -10,7 +10,6 @@ use embedded_svc::{
 };
 use esp_idf_svc::{
     eventloop::EspSystemEventLoop,
-    hal::peripheral,
     netif::{EspNetif, NetifConfiguration, NetifStack},
     wifi::{self, BlockingWifi, EspWifi, WifiDriver},
 };
@@ -30,7 +29,7 @@ fn load_wifi_config() -> Result<WifiConfig> {
 }
 
 pub fn wifi(
-    modem: impl peripheral::Peripheral<P = esp_idf_hal::modem::Modem> + 'static,
+    modem: esp_idf_hal::modem::Modem<'static>,
 ) -> Result<BlockingWifi<EspWifi<'static>>> {
     let config = load_wifi_config()?;
     info!("{:?}", config);

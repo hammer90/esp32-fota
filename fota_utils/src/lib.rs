@@ -139,7 +139,7 @@ pub async fn verify_image_async_read(
     let cal_hash = hasher.finalize();
     for i in 0..TAIL_LEN {
         if cal_hash[i] != tail[i] {
-            error!("hashes are different, {:#x} != {:?}", cal_hash, tail);
+            error!("hashes are different, {:?} != {:?}", cal_hash, tail);
             return Err(FotaImageError::InvalidHash);
         }
     }
@@ -223,7 +223,7 @@ pub fn verify_image_read(reader: &mut dyn Read) -> Result<(), FotaImageError> {
     let cal_hash = hasher.finalize();
     for i in 0..TAIL_LEN {
         if cal_hash[i] != tail[i] {
-            error!("hashes are different, {:#x} != {:?}", cal_hash, tail);
+            error!("hashes are different, {:?} != {:?}", cal_hash, tail);
             return Err(FotaImageError::InvalidHash);
         }
     }

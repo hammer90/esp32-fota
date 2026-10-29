@@ -7,8 +7,8 @@ use std::{
 };
 
 use anyhow::{bail, Result};
-use esp32_sdcard::{MountedFat, SdPins, SdmmcCard};
-use esp_idf_hal::{prelude::*, reset::restart};
+use esp32_sdcard::{MountedFat, SdCard, SdPins, SdmmcCard};
+use esp_idf_hal::{peripherals::Peripherals, reset::restart};
 use esp_idf_sys::{
     esp, esp_ota_begin, esp_ota_end, esp_ota_get_app_partition_count,
     esp_ota_get_next_update_partition, esp_ota_get_running_partition, esp_ota_get_state_partition,
@@ -83,7 +83,7 @@ fn get_ota_partition() -> Result<(esp_partition_t, u32)> {
 }
 
 struct State<'a> {
-    mounted: MountedFat<'a>,
+    mounted: MountedFat<SdmmcCard<'a>>,
     target_version: String,
     partition: esp_partition_t,
     image: File,

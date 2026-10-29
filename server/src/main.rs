@@ -5,8 +5,8 @@ use std::{
 };
 
 use anyhow::Result;
-use esp32_sdcard::{MountedFat, SdPins, SdmmcCard};
-use esp_idf_hal::{prelude::*, reset::restart};
+use esp32_sdcard::{MountedFat, SdCard, SdPins, SdmmcCard};
+use esp_idf_hal::{peripherals::Peripherals, reset::restart};
 use esp_idf_svc::sntp;
 use esp_idf_sys::{
     esp, esp_ota_get_running_partition, esp_ota_get_state_partition,

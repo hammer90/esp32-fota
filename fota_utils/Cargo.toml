@@ -7,12 +7,12 @@ edition = "2021"
 async = ["dep:tokio"]
 
 [dependencies]
-log = "0.4.27"
-sha2 = "0.10.9"
-tokio = { version = "1.45.1", features = ["fs", "io-util"], optional = true }
+log = "0.4.34"
+sha2 = "0.11.1"
+tokio = { version = "1.54.1", features = ["fs", "io-util"], optional = true }
 
 [dev-dependencies]
-tokio = { version = "1.45.1", features = ["fs", "rt", "macros"] }
+tokio = { version = "1.54.1", features = ["fs", "rt", "macros"] }
 
 [[test]]
 name = "async"
