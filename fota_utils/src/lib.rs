@@ -73,12 +73,12 @@ pub async fn verify_image_async(version: &str) -> Result<(), FotaImageError> {
 
     for _ in 0..count {
         file.read_exact(&mut buf).await?;
-        hasher.update(&buf);
+        hasher.update(&buf[..]);
     }
 
-    let mut slice = &mut buf[0..reminder as usize];
-    file.read_exact(&mut slice).await?;
-    hasher.update(&slice);
+    let slice = &mut buf[0..reminder as usize];
+    file.read_exact(slice).await?;
+    hasher.update(slice);
 
     let cal_hash = hasher.finalize();
     let mut actual_hash = [0; 32];
@@ -127,9 +127,9 @@ pub async fn verify_image_async_read(
                 // possible last block
                 hasher.update(&tail[..len]);
                 tail.rotate_left(len);
-                (&mut tail[TAIL_LEN - len..]).copy_from_slice(&buf[0..len]);
+                tail[TAIL_LEN - len..].copy_from_slice(&buf[0..len]);
             } else {
-                hasher.update(&tail);
+                hasher.update(&tail[..]);
                 tail.clone_from_slice(&buf[len - TAIL_LEN..len]);
                 hasher.update(&buf[..len - TAIL_LEN]);
             }
@@ -162,12 +162,12 @@ pub fn verify_image(version: &str) -> Result<(), FotaImageError> {
 
     for _ in 0..count {
         file.read_exact(&mut buf)?;
-        hasher.update(&buf);
+        hasher.update(&buf[..]);
     }
 
-    let mut slice = &mut buf[0..reminder as usize];
-    file.read_exact(&mut slice)?;
-    hasher.update(&slice);
+    let slice = &mut buf[0..reminder as usize];
+    file.read_exact(slice)?;
+    hasher.update(slice);
 
     let cal_hash = hasher.finalize();
     let mut actual_hash = [0; 32];
@@ -211,9 +211,9 @@ pub fn verify_image_read(reader: &mut dyn Read) -> Result<(), FotaImageError> {
                 // possible last block
                 hasher.update(&tail[..len]);
                 tail.rotate_left(len);
-                (&mut tail[TAIL_LEN - len..]).copy_from_slice(&buf[0..len]);
+                tail[TAIL_LEN - len..].copy_from_slice(&buf[0..len]);
             } else {
-                hasher.update(&tail);
+                hasher.update(&tail[..]);
                 tail.clone_from_slice(&buf[len - TAIL_LEN..len]);
                 hasher.update(&buf[..len - TAIL_LEN]);
             }

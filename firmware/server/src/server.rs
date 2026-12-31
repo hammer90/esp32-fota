@@ -1,3 +1,8 @@
+#![allow(
+    clippy::redundant_allocation,
+    reason = "embeddable_rest_server hands out the context as Arc<T>"
+)]
+
 use std::{
     collections::HashMap,
     fs::{read_dir, File, OpenOptions},

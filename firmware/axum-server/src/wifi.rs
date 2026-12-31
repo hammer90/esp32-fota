@@ -27,9 +27,7 @@ fn load_wifi_config() -> Result<WifiConfig> {
     Ok(ron::from_str(&file)?)
 }
 
-pub fn wifi(
-    modem: esp_idf_hal::modem::Modem<'static>,
-) -> Result<BlockingWifi<EspWifi<'static>>> {
+pub fn wifi(modem: esp_idf_hal::modem::Modem<'static>) -> Result<BlockingWifi<EspWifi<'static>>> {
     let config = load_wifi_config()?;
     info!("{:?}", config);
 
