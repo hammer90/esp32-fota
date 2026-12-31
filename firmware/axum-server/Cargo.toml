@@ -1,0 +1,39 @@
+[package]
+name = "axum-server"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "axum-server"
+harness = false # do not use the built in cargo test harness -> resolve rust-analyzer errors
+
+[features]
+default = []
+
+experimental = ["esp-idf-svc/experimental"]
+
+[dependencies]
+anyhow.workspace = true
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "matched-path", "original-uri", "tokio"] }
+log.workspace = true
+embedded-svc.workspace = true
+esp32-sdcard.workspace = true
+esp-idf-hal.workspace = true
+esp-idf-svc.workspace = true
+esp-idf-sys.workspace = true
+fota_utils = { workspace = true, features = ["async"] }
+futures-util = "0.3.34"
+heapless.workspace = true
+ron.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1.54.1", features = ["fs", "io-util", "net", "rt"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+
+[build-dependencies]
+anyhow.workspace = true
+embuild.workspace = true
+vergen-gitcl.workspace = true

@@ -42,7 +42,7 @@ async fn blockstart() {
 
 #[tokio::test]
 async fn real_server() {
-    let mut file = File::open("../server/server.bin").await.unwrap();
+    let mut file = File::open("../firmware/server/server.bin").await.unwrap();
 
     let result = verify_image_async_read(&mut file).await;
 
@@ -51,7 +51,9 @@ async fn real_server() {
 
 #[tokio::test]
 async fn real_axum_server() {
-    let mut file = File::open("../axum-server/axum-server.bin").await.unwrap();
+    let mut file = File::open("../firmware/axum-server/axum-server.bin")
+        .await
+        .unwrap();
 
     let result = verify_image_async_read(&mut file).await;
 

@@ -54,7 +54,7 @@ fn blockstart() {
 fn real_server() {
     let mut file = OpenOptions::new()
         .read(true)
-        .open("../server/server.bin")
+        .open("../firmware/server/server.bin")
         .unwrap();
 
     let result = verify_image_read(&mut file);
@@ -66,7 +66,7 @@ fn real_server() {
 fn real_axum_server() {
     let mut file = OpenOptions::new()
         .read(true)
-        .open("../axum-server/axum-server.bin")
+        .open("../firmware/axum-server/axum-server.bin")
         .unwrap();
 
     let result = verify_image_read(&mut file);

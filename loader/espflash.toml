@@ -1,2 +1,0 @@
-[idf]
-bootloader = "target/xtensa-esp32-espidf/debug/bootloader.bin"

@@ -4,13 +4,13 @@
 			"path": "."
 		},
 		{
-			"path": "axum-server"
+			"path": "firmware/axum-server"
 		},
 		{
-			"path": "loader"
+			"path": "firmware/loader"
 		},
 		{
-			"path": "server"
+			"path": "firmware/server"
 		},
 		{
 			"path": "fota_utils"
@@ -18,9 +18,7 @@
 	],
 	"settings": {
 		"rust-analyzer.linkedProjects": [
-			"./axum-server/Cargo.toml",
-			"./loader/Cargo.toml",
-			"./server/Cargo.toml",
+			"./firmware/Cargo.toml",
 			"./fota_utils/Cargo.toml"
 		],
 		"rust-analyzer.showUnlinkedFileNotification": false
