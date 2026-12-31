@@ -19,6 +19,9 @@ But when there is anyway a µSD card attached, why not use this to store differe
   - it mounts the SD cards
   - reads /SD/firmware/target and /SD/firmware/current
   - flashes a new firmware loaded from /SD/firmware/versions/{version} to the single ota partition if needed
+- no_std_loader
+  - experimental sibling of firmware/loader based on esp-hal instead of ESP-IDF
+  - does the same, but only needs a 256KB factory partition, this leaves 3.7MB instead of 3MB for the ota partition
 - firmware/server
   - small sample implementation with a simple single threaded REST server
 - firmware/axum-server
@@ -38,3 +41,24 @@ Hints:
   Otherwise the factory app partition (loader) is selected on next restart. It will do nothing but configuring the ota partition again for next boot and restart the chip, this increases the wear of the flash.
   - this setup allows rollbacks of the OTA partition by just replacing the content /SD/firmware/target without USB flashing
 - the firmware should allow new firmware updates even if some other peripherals fail, a camera is not essential for this...
+
+## no_std loader
+
+The no_std loader is not part of the firmware workspace, but still uses its bootloader.
+So build the firmware workspace once before running this from /no_std_loader:
+
+```bash
+cargo run --release -- --port <device>
+```
+
+Hints:
+- only release builds fit into the factory partition
+- it comes with its own partition table, the ota partition starts at another offset than the one of firmware/loader.
+  After switching between the loaders the target firmware is flashed again from the SD card.
+- use `no_std_loader/partitions.csv` when generating images larger than 3MB
+
+Everything not touching the hardware is tested on the host, run this from the top level folder (`no_std_loader/.cargo/config.toml` selects the ESP32 target otherwise):
+
+```bash
+cargo test --manifest-path no_std_loader/Cargo.toml --no-default-features
+```

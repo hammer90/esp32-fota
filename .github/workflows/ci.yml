@@ -38,7 +38,12 @@ jobs:
 
       - name: Check fota_utils clippy
         working-directory: fota_utils
-        run: cargo clippy --all-targets --all-features -- --deny warnings
+        run: |
+          cargo clippy --all-targets --all-features -- --deny warnings
+          cargo clippy --all-targets --no-default-features -- --deny warnings
+
+      - name: Test no_std_loader
+        run: cargo test --locked --manifest-path no_std_loader/Cargo.toml --no-default-features
 
       # Not using esp-rs/xtensa-toolchain, its downloads fail now and then and an action cannot be retried
       - name: Install Rust for Xtensa
@@ -50,7 +55,7 @@ jobs:
           chmod +x "$HOME/.cargo/bin/espup"
           for attempt in 1 2 3; do
             rm -rf "$HOME/.rustup/toolchains/esp"
-            espup install --std --targets esp32 --toolchain-version "$XTENSA_RUST_VERSION" --skip-version-parse && break
+            espup install --targets esp32 --toolchain-version "$XTENSA_RUST_VERSION" --skip-version-parse && break
             [ "$attempt" -lt 3 ] || exit 1
             echo "::warning::espup install attempt $attempt failed, retrying in 20s"
             sleep 20
@@ -83,6 +88,23 @@ jobs:
       - name: Build firmware
         working-directory: firmware
         run: cargo build --locked --workspace
+
+      - name: Check no_std_loader formatting
+        working-directory: no_std_loader
+        run: cargo fmt --check
+
+      - name: Check no_std_loader clippy and build
+        working-directory: no_std_loader
+        run: |
+          source "$RUNNER_TEMP/esp-exports.sh"
+          cargo clippy --locked --release -- --deny warnings
+          cargo build --locked --release
+
+      - name: Generate no_std_loader image
+        working-directory: no_std_loader
+        run: >
+          espflash save-image --partition-table partitions.csv --target-app-partition factory
+          --chip esp32 target/xtensa-esp32-none-elf/release/no_std_loader no_std_loader.bin
 
       # The fota_utils tests verify the images of both servers
       - name: Generate server image

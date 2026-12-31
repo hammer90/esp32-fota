@@ -14,12 +14,16 @@
 		},
 		{
 			"path": "fota_utils"
+		},
+		{
+			"path": "no_std_loader"
 		}
 	],
 	"settings": {
 		"rust-analyzer.linkedProjects": [
 			"./firmware/Cargo.toml",
-			"./fota_utils/Cargo.toml"
+			"./fota_utils/Cargo.toml",
+			"./no_std_loader/Cargo.toml"
 		],
 		"rust-analyzer.showUnlinkedFileNotification": false
 	}
