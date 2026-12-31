@@ -38,7 +38,7 @@ jobs:
 
       - name: Check fota_utils clippy
         working-directory: fota_utils
-        run: cargo clippy --locked --all-targets --all-features -- --deny warnings
+        run: cargo clippy --all-targets --all-features -- --deny warnings
 
       # Not using esp-rs/xtensa-toolchain, its downloads fail now and then and an action cannot be retried
       - name: Install Rust for Xtensa
@@ -99,4 +99,4 @@ jobs:
 
       - name: Test fota_utils
         working-directory: fota_utils
-        run: cargo test --locked --all-features
+        run: cargo test --all-features
