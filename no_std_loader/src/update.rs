@@ -69,10 +69,25 @@ where
     OCC: OemCpConverter,
     S: FirmwareSlot,
 {
-    let root = volume.root_dir();
-    let current_version = read_version(&root, CURRENT_VERSION_FILE).await?;
+    let result = install_if_needed(&volume.root_dir(), slot, delay).await;
+    volume.flush().await?;
+    result
+}
+
+async fn install_if_needed<IO, TP, OCC, S>(
+    root: &Dir<'_, IO, TP, OCC>,
+    slot: &mut S,
+    delay: &mut impl DelayNs,
+) -> UpdateResult<Outcome, IO::Error, S::Error>
+where
+    IO: ReadWriteSeek,
+    TP: TimeProvider,
+    OCC: OemCpConverter,
+    S: FirmwareSlot,
+{
+    let current_version = read_version(root, CURRENT_VERSION_FILE).await?;
     info!("current version: {:?}", current_version);
-    let target_version = read_version(&root, TARGET_VERSION_FILE)
+    let target_version = read_version(root, TARGET_VERSION_FILE)
         .await?
         .ok_or(UpdateError::NoTargetVersion)?;
     info!("target version: {}", target_version);
@@ -90,9 +105,8 @@ where
         warn!("versions are equal, but the flashed image is broken");
     }
 
-    install(&root, &target_version, slot).await?;
-    write_current_version(&root, &target_version).await?;
-    volume.flush().await?;
+    install(root, &target_version, slot).await?;
+    write_current_version(root, &target_version).await?;
     Ok(Outcome::Updated)
 }
 

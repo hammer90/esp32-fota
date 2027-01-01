@@ -4,6 +4,7 @@ use aligned::Aligned;
 use block_device_adapters::{BufStream, BufStreamError, StreamSlice, StreamSliceError};
 use block_device_driver::BlockDevice;
 use embedded_fatfs::{DefaultTimeProvider, FileSystem, FsOptions, LossyOemCpConverter};
+use log::warn;
 use mbrman::MBRHeader;
 
 pub const BLOCK_LEN: usize = 512;
@@ -45,7 +46,15 @@ pub async fn mount_first_fat32_partition<D: BlockDevice<BLOCK_LEN>>(
         .await
         .map_err(MountError::Partition)?;
 
-    FileSystem::new(partition, FsOptions::new())
+    let volume = FileSystem::new(partition, FsOptions::new())
         .await
-        .map_err(MountError::FileSystem)
+        .map_err(MountError::FileSystem)?;
+    let status = volume
+        .read_status_flags()
+        .await
+        .map_err(MountError::FileSystem)?;
+    if status.dirty() {
+        warn!("the SD card was not cleanly unmounted the last time, fsck or chkdsk can repair it");
+    }
+    Ok(volume)
 }

@@ -121,6 +121,7 @@ fn run(card: &mut MemoryCard, slot: &mut MemorySlot) -> Run {
                 UpdateError::InvalidImage(FotaImageError::InvalidHash) => "invalid hash".into(),
                 UpdateError::InvalidImage(FotaImageError::TooShort) => "too short".into(),
                 UpdateError::SdCard(embedded_fatfs::Error::NotFound) => "not found".into(),
+                UpdateError::SdCard(embedded_fatfs::Error::NotEnoughSpace) => "card full".into(),
                 other => format!("{other:?}"),
             })
     });
@@ -296,6 +297,41 @@ fn failed_flashing_does_not_select_the_partition() {
     assert_eq!(run.result, Err("FlashedImageNotBootable".to_owned()));
     assert!(!slot.selected);
     assert_eq!(card.read_file("firmware/current").unwrap(), b"v1");
+}
+
+#[test]
+fn card_is_cleanly_unmounted_after_an_update() {
+    let mut card = card(Some("v1"), "v2", VALID_IMAGE);
+
+    assert_updated(&mut card, "v2", VALID_IMAGE);
+
+    assert!(!card.is_dirty());
+}
+
+#[test]
+fn already_dirty_card_is_updated_but_stays_dirty() {
+    let mut card = card(Some("v1"), "v2", VALID_IMAGE);
+    card.mark_dirty();
+
+    assert_updated(&mut card, "v2", VALID_IMAGE);
+
+    assert!(card.is_dirty());
+}
+
+#[test]
+fn card_is_cleanly_unmounted_after_a_failed_write() {
+    let mut card = MemoryCard::new(1);
+    let (start, sectors) = (2048, 80_000);
+    card.write_partition_table(&[(FAT32_LBA, start, sectors)]);
+    card.format_fat32(start, sectors);
+    card.write_file("firmware/target", b"v2");
+    card.write_file("firmware/versions/v2", VALID_IMAGE);
+    card.fill_up();
+
+    let run = run(&mut card, &mut MemorySlot::empty());
+
+    assert_eq!(run.result, Err("card full".to_owned()));
+    assert!(!card.is_dirty());
 }
 
 #[test]

@@ -10,6 +10,3 @@ rustflags = [
 
 [unstable]
 build-std = ["core", "alloc"]
-
-[env]
-ESP_LOG = "info"

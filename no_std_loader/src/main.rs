@@ -1,8 +1,11 @@
 #![no_std]
 #![no_main]
 
+mod logger;
 mod ota_slot;
 mod sd_host;
+
+use core::mem;
 
 use embassy_futures::block_on;
 use esp_backtrace as _;
@@ -23,7 +26,9 @@ esp_bootloader_esp_idf::esp_app_desc!();
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
-    esp_println::logger::init_logger_from_env();
+    if let Err(e) = logger::init() {
+        esp_println::println!("failed to initialize the logger: {}", e);
+    }
 
     info!("SdCard image loader (no_std)");
     info!("Version: {}", env!("VERGEN_GIT_SHA"));
@@ -82,8 +87,10 @@ async fn update_from_sd_card(
         .await
         .inspect_err(|e| error!("failed to mount the SD card: {:?}", e))
         .ok()?;
-    boot_target_version(&volume, slot, &mut BusyWaitDelay)
-        .await
+    let result = boot_target_version(&volume, slot, &mut BusyWaitDelay).await;
+    // Dropping complains about a missing unmount if the card was already marked as dirty before
+    mem::forget(volume);
+    result
         .inspect_err(|e| error!("failed to update: {:?}", e))
         .ok()
 }

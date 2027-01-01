@@ -74,6 +74,33 @@ impl MemoryCard {
         .unwrap()
     }
 
+    fn boot_sector_flags(&mut self) -> &mut u8 {
+        const FAT32_FLAGS_OFFSET: usize = 0x41;
+        let (start, _) = self.first_fat32_partition();
+        &mut self.blocks.get_mut(&start).unwrap()[FAT32_FLAGS_OFFSET]
+    }
+
+    pub fn is_dirty(&mut self) -> bool {
+        *self.boot_sector_flags() & 1 != 0
+    }
+
+    pub fn mark_dirty(&mut self) {
+        *self.boot_sector_flags() |= 1;
+    }
+
+    pub fn fill_up(&mut self) {
+        let (start, sectors) = self.first_fat32_partition();
+        block_on(async {
+            let partition = self.partition(start, sectors).await;
+            let volume = FileSystem::new(partition, FsOptions::new()).await.unwrap();
+            let mut file = volume.root_dir().create_file("filler").await.unwrap();
+            let zeros = [0; 64 * 1024];
+            while file.write(&zeros).await.is_ok() {}
+            file.flush().await.unwrap();
+            volume.flush().await.unwrap();
+        });
+    }
+
     fn first_fat32_partition(&self) -> (u32, u32) {
         let table = MBRHeader::from_bytes(&self.blocks[&0]).unwrap();
         let (_, partition) = table.iter().find(|(_, p)| p.sys == FAT32_LBA).unwrap();
