@@ -8,7 +8,7 @@ FOTA: Firmware Over The Air
 
 RUST esp firmware get larger than 2MB quite fast.
 So a "factory app"+"ota 1"+"ota 2" partition layout does not fit on the 4MB flash most boards have.
-But when there is anyway a µSD card attached, why not use this to store different firmware versions and flash them from a small factory app only? This allows OTA updates of apps up to 3MB image size.
+But when there is anyway a µSD card attached, why not use this to store different firmware versions and flash them from a small factory app only? This allows OTA updates of apps up to 3MB (std loader)/3.8MB (no_std loader) image size.
 
 ## Repo setup
 
@@ -21,14 +21,14 @@ But when there is anyway a µSD card attached, why not use this to store differe
   - reads /SD/firmware/target and /SD/firmware/current
   - flashes a new firmware loaded from /SD/firmware/versions/{version} to the single ota partition if needed
 - no_std_loader
-  - experimental sibling of firmware/loader based on esp-hal instead of ESP-IDF
+  - sibling of firmware/loader based on esp-hal instead of ESP-IDF
   - does the same, but only needs a 256KB factory partition, this leaves 3.7MB instead of 3MB for the ota partition
 - firmware/server
   - small sample implementation with a simple single threaded REST server
 - firmware/axum-server
   - small sample implementation with a axum REST server
 - no_std_server
-  - experimental sibling of firmware/axum-server based on esp-hal and the async no_std web framework [picoserve](https://crates.io/crates/picoserve)
+  - sibling of firmware/axum-server based on esp-hal and the async no_std web framework [picoserve](https://crates.io/crates/picoserve)
   - same REST API and `/SD/config/wifi.ron`, but a much smaller image
 - no_std_sdcard
   - mounts FAT32 formatted SD cards without ESP-IDF, also contains a simulated card for tests on the host

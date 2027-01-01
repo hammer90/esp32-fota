@@ -21,7 +21,7 @@ The upload needs a `Content-Length`, chunked transfer encoding is not supported.
 Activate with
 
 ```
-curl -v -X POST fota-server/firmware/<version>/activate -d ""
+curl -v -X POST fota-server/firmware/<version>/activate
 ```
 
 List the uploaded versions with
