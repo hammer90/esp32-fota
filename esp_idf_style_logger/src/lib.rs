@@ -1,3 +1,5 @@
+#![no_std]
+
 use esp_hal::time::Instant;
 use esp_println::println;
 use log::{Level, LevelFilter, Log, Metadata, Record, SetLoggerError};

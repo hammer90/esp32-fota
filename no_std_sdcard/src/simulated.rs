@@ -1,5 +1,9 @@
-use std::{collections::HashMap, convert::Infallible};
+extern crate alloc;
 
+use alloc::{collections::BTreeMap, vec::Vec};
+use core::convert::Infallible;
+
+use crate::BLOCK_LEN;
 use aligned::{A4, Aligned};
 use block_device_adapters::{BufStream, StreamSlice};
 use block_device_driver::BlockDevice;
@@ -7,7 +11,6 @@ use embassy_futures::block_on;
 use embedded_fatfs::{FatType, FileSystem, FormatVolumeOptions, FsOptions, format_volume};
 use embedded_io_async::{Read, Write};
 use mbrman::{MBRHeader, MBRPartitionEntry};
-use no_std_loader::sd_card::BLOCK_LEN;
 
 pub const FAT32_LBA: u8 = 0x0C;
 pub const LINUX: u8 = 0x83;
@@ -16,14 +19,14 @@ type Block = Aligned<A4, [u8; BLOCK_LEN]>;
 
 /// Only stores blocks which are not zero, so cards can have a realistic size.
 pub struct MemoryCard {
-    blocks: HashMap<u32, Block>,
+    blocks: BTreeMap<u32, Block>,
     block_count: u32,
 }
 
 impl MemoryCard {
     pub fn new(size_in_gb: u64) -> Self {
         Self {
-            blocks: HashMap::new(),
+            blocks: BTreeMap::new(),
             block_count: u32::try_from(size_in_gb * 1_000_000_000 / BLOCK_LEN as u64).unwrap(),
         }
     }

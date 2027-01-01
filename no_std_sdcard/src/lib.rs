@@ -1,9 +1,16 @@
+#![no_std]
+
+#[cfg(feature = "esp32")]
+pub mod esp32;
+#[cfg(feature = "simulated")]
+pub mod simulated;
+
 use core::slice;
 
 use aligned::Aligned;
 use block_device_adapters::{BufStream, BufStreamError, StreamSlice, StreamSliceError};
 use block_device_driver::BlockDevice;
-use embedded_fatfs::{DefaultTimeProvider, FileSystem, FsOptions, LossyOemCpConverter};
+use embedded_fatfs::{FileSystem, FsOptions, LossyOemCpConverter, TimeProvider};
 use log::warn;
 use mbrman::MBRHeader;
 
@@ -13,7 +20,7 @@ const FAT32_CHS: u8 = 0x0B;
 const FAT32_LBA: u8 = 0x0C;
 
 pub type FatPartition<D> = StreamSlice<BufStream<D, BLOCK_LEN>>;
-pub type FatVolume<D> = FileSystem<FatPartition<D>, DefaultTimeProvider, LossyOemCpConverter>;
+pub type FatVolume<D, TP> = FileSystem<FatPartition<D>, TP, LossyOemCpConverter>;
 pub type VolumeError<E> = StreamSliceError<BufStreamError<E>>;
 
 #[derive(Debug)]
@@ -25,9 +32,10 @@ pub enum MountError<E: core::fmt::Debug> {
     FileSystem(embedded_fatfs::Error<VolumeError<E>>),
 }
 
-pub async fn mount_first_fat32_partition<D: BlockDevice<BLOCK_LEN>>(
+pub async fn mount_first_fat32_partition<D: BlockDevice<BLOCK_LEN>, TP: TimeProvider>(
     mut card: D,
-) -> Result<FatVolume<D>, MountError<D::Error>> {
+    time_provider: TP,
+) -> Result<FatVolume<D, TP>, MountError<D::Error>> {
     let mut boot_sector: Aligned<D::Align, [u8; BLOCK_LEN]> = Aligned([0; BLOCK_LEN]);
     card.read(0, slice::from_mut(&mut boot_sector))
         .await
@@ -46,7 +54,7 @@ pub async fn mount_first_fat32_partition<D: BlockDevice<BLOCK_LEN>>(
         .await
         .map_err(MountError::Partition)?;
 
-    let volume = FileSystem::new(partition, FsOptions::new())
+    let volume = FileSystem::new(partition, FsOptions::new().time_provider(time_provider))
         .await
         .map_err(MountError::FileSystem)?;
     let status = volume

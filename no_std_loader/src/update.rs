@@ -1,25 +1,17 @@
 use core::fmt::Debug;
 
 use aligned::{A4, Aligned};
-use embedded_fatfs::{Dir, File, FileSystem, OemCpConverter, ReadWriteSeek, TimeProvider};
+use embedded_fatfs::{Dir, FileSystem, OemCpConverter, ReadWriteSeek, TimeProvider};
 use embedded_hal_async::delay::DelayNs;
-use embedded_io_async::{Read, Write};
-use fota_utils::{FotaImageError, ImageVerifier};
-use heapless::String;
+use fota_utils::{
+    CHUNK_LEN, FotaImageError,
+    fatfs::{ImageError, MAX_VERSION_LEN, Version, read_chunk, verify_image, write_version},
+    paths::{CURRENT_VERSION_FILE, TARGET_VERSION_FILE, VERSIONS_DIR},
+};
 use log::{info, warn};
 
-use crate::ota_data::SECTOR_LEN;
-
-const CURRENT_VERSION_FILE: &str = "firmware/current";
-const TARGET_VERSION_FILE: &str = "firmware/target";
-const VERSIONS_DIR: &str = "firmware/versions";
-
-const MAX_VERSION_LEN: usize = 64;
 const MAX_VERSION_FILE_LEN: usize = MAX_VERSION_LEN + 16;
-const CHUNK_LEN: usize = SECTOR_LEN as usize;
 const FLASH_WORD_LEN: usize = 4;
-
-pub type Version = String<MAX_VERSION_LEN>;
 
 /// The single OTA partition together with its boot selection.
 pub trait FirmwareSlot {
@@ -53,6 +45,15 @@ pub enum UpdateError<C: Debug, S: Debug> {
 impl<C: Debug, S: Debug> From<embedded_fatfs::Error<C>> for UpdateError<C, S> {
     fn from(error: embedded_fatfs::Error<C>) -> Self {
         Self::SdCard(error)
+    }
+}
+
+impl<C: Debug, S: Debug> From<ImageError<C>> for UpdateError<C, S> {
+    fn from(error: ImageError<C>) -> Self {
+        match error {
+            ImageError::SdCard(error) => Self::SdCard(error),
+            ImageError::Invalid(error) => Self::InvalidImage(error),
+        }
     }
 }
 
@@ -106,7 +107,8 @@ where
     }
 
     install(root, &target_version, slot).await?;
-    write_current_version(root, &target_version).await?;
+    info!("updating current version");
+    write_version(root, CURRENT_VERSION_FILE, &target_version).await?;
     Ok(Outcome::Updated)
 }
 
@@ -122,21 +124,8 @@ where
     S: FirmwareSlot,
 {
     let versions = root.open_dir(VERSIONS_DIR).await?;
-    let mut chunk = Aligned::<A4, _>([0; CHUNK_LEN]);
-
     info!("verifying image {}", version);
-    let mut image = versions.open_file(version).await?;
-    let mut verifier = ImageVerifier::new();
-    let mut image_len = 0;
-    loop {
-        let len = read_chunk(&mut image, &mut chunk[..]).await?;
-        if len == 0 {
-            break;
-        }
-        verifier.update(&chunk[..len]);
-        image_len += len as u32;
-    }
-    verifier.finish().map_err(UpdateError::InvalidImage)?;
+    let image_len = verify_image(&versions, version).await?;
 
     let capacity = slot.capacity();
     if image_len > capacity {
@@ -149,6 +138,7 @@ where
     info!("start flashing, image size: {}", image_len);
     slot.erase(image_len).map_err(UpdateError::Slot)?;
     let mut image = versions.open_file(version).await?;
+    let mut chunk = Aligned::<A4, _>([0; CHUNK_LEN]);
     let mut offset = 0;
     while offset < image_len {
         let len = read_chunk(&mut image, &mut chunk[..]).await?;
@@ -167,26 +157,6 @@ where
         return Err(UpdateError::FlashedImageNotBootable);
     }
     slot.select_for_next_boot().map_err(UpdateError::Slot)
-}
-
-async fn read_chunk<IO, TP, OCC>(
-    file: &mut File<'_, IO, TP, OCC>,
-    chunk: &mut [u8],
-) -> Result<usize, embedded_fatfs::Error<IO::Error>>
-where
-    IO: ReadWriteSeek,
-    TP: TimeProvider,
-    OCC: OemCpConverter,
-{
-    let mut filled = 0;
-    while filled < chunk.len() {
-        let len = file.read(&mut chunk[filled..]).await?;
-        if len == 0 {
-            break;
-        }
-        filled += len;
-    }
-    Ok(filled)
 }
 
 async fn read_version<IO, TP, OCC, S>(
@@ -214,20 +184,4 @@ where
     Version::try_from(version)
         .map(Some)
         .map_err(|_| UpdateError::InvalidVersionFile(path))
-}
-
-async fn write_current_version<IO, TP, OCC>(
-    root: &Dir<'_, IO, TP, OCC>,
-    version: &Version,
-) -> Result<(), embedded_fatfs::Error<IO::Error>>
-where
-    IO: ReadWriteSeek,
-    TP: TimeProvider,
-    OCC: OemCpConverter,
-{
-    info!("updating current version");
-    let mut file = root.create_file(CURRENT_VERSION_FILE).await?;
-    file.truncate().await?;
-    file.write_all(version.as_bytes()).await?;
-    file.flush().await
 }

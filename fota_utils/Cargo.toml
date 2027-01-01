@@ -1,25 +1,57 @@
 [package]
 name = "fota_utils"
-version = "0.2.3"
+version = "0.2.4"
 edition = "2021"
 
 [features]
 default = ["std"]
 std = []
 async = ["std", "dep:tokio"]
+# Firmware directory on an SD card for no_std
+embedded-fatfs = [
+    "dep:aligned",
+    "dep:embedded-fatfs",
+    "dep:embedded-io-async",
+    "dep:heapless",
+]
+# Boot selection and rollback for a single OTA partition without ESP-IDF
+ota-data = ["dep:embedded-storage"]
 
 [dependencies]
+aligned = { version = "0.4.3", optional = true }
+# Revision used by the SDMMC example of esp-hal, there is no usable release
+embedded-fatfs = { git = "https://github.com/MabezDev/embedded-fatfs", rev = "518528cc111fcf65c48abbdeb80735a38eada112", default-features = false, features = [
+    "lfn",
+    "log",
+], optional = true }
+embedded-io-async = { version = "0.7.0", optional = true }
+embedded-storage = { version = "0.3.1", optional = true }
+heapless = { version = "0.9.3", optional = true }
 log = "0.4.34"
 sha2 = { version = "0.11.1", default-features = false }
 tokio = { version = "1.54.1", features = ["fs", "io-util"], optional = true }
 
 [dev-dependencies]
+embedded-storage-inmemory = "0.1.1"
+no_std_sdcard = { path = "../no_std_sdcard", features = ["simulated"] }
 tokio = { version = "1.54.1", features = ["fs", "rt", "macros"] }
 
 [[test]]
 name = "async"
 path = "tests/async.rs"
 required-features = ["async"]
+
+[[test]]
+name = "fatfs"
+required-features = ["embedded-fatfs"]
+
+[[test]]
+name = "ota_data"
+required-features = ["ota-data"]
+
+[[test]]
+name = "paths"
+required-features = ["std"]
 
 [[test]]
 name = "sync"

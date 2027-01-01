@@ -1,22 +1,22 @@
 #![no_std]
 #![no_main]
 
-mod logger;
 mod ota_slot;
-mod sd_host;
 
 use core::mem;
 
 use embassy_futures::block_on;
+use embedded_fatfs::NullTimeProvider;
+use embedded_hal_async::delay::DelayNs;
 use esp_backtrace as _;
 use esp_hal::{clock::CpuClock, delay::Delay, peripherals::SDHOST, system::software_reset};
 use log::{error, info};
-use no_std_loader::{
-    sd_card::mount_first_fat32_partition,
-    update::{FirmwareSlot, Outcome, boot_target_version},
+use no_std_loader::update::{FirmwareSlot, Outcome, boot_target_version};
+use no_std_sdcard::{
+    esp32::{SdPins, new_controller, open_card},
+    mount_first_fat32_partition,
 };
 use ota_slot::OtaSlot;
-use sd_host::{BusyWaitDelay, SdPins};
 
 const RETRY_DELAY_SECONDS: u32 = 10;
 const UART_FLUSH_MILLIS: u32 = 20;
@@ -26,7 +26,7 @@ esp_bootloader_esp_idf::esp_app_desc!();
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default().with_cpu_clock(CpuClock::max()));
-    if let Err(e) = logger::init() {
+    if let Err(e) = esp_idf_style_logger::init() {
         esp_println::println!("failed to initialize the logger: {}", e);
     }
 
@@ -71,19 +71,27 @@ fn main() -> ! {
     restart()
 }
 
+struct BusyWaitDelay;
+
+impl DelayNs for BusyWaitDelay {
+    async fn delay_ns(&mut self, ns: u32) {
+        embedded_hal::delay::DelayNs::delay_ns(&mut Delay::new(), ns);
+    }
+}
+
 async fn update_from_sd_card(
     sd_host: SDHOST<'_>,
     pins: SdPins<'_>,
     slot: &mut OtaSlot<'_>,
 ) -> Option<Outcome> {
-    let controller = sd_host::new_controller(sd_host)
+    let controller = new_controller(sd_host)
         .inspect_err(|e| error!("failed to configure the SD host: {:?}", e))
         .ok()?;
-    let card = sd_host::open_card(&controller, pins)
+    let card = open_card(&controller, pins, BusyWaitDelay)
         .await
         .inspect_err(|e| error!("failed to initialize the SD card: {:?}", e))
         .ok()?;
-    let volume = mount_first_fat32_partition(card)
+    let volume = mount_first_fat32_partition(card, NullTimeProvider::new())
         .await
         .inspect_err(|e| error!("failed to mount the SD card: {:?}", e))
         .ok()?;

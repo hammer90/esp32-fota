@@ -1,6 +1,6 @@
 use std::{
     ffi::c_void,
-    fs::{write, File, OpenOptions},
+    fs::{File, OpenOptions},
     io::Read,
     thread::sleep,
     time::Duration,
@@ -19,7 +19,9 @@ use esp_idf_sys::{
     esp_partition_subtype_t_ESP_PARTITION_SUBTYPE_DATA_OTA, esp_partition_t,
     esp_partition_type_t_ESP_PARTITION_TYPE_DATA,
 };
-use fota_utils::{fota_filename, get_current_version, get_target_version, verify_image};
+use fota_utils::{
+    fota_filename, get_current_version, get_target_version, set_current_version, verify_image,
+};
 use log::{error, info, warn};
 
 fn ota_state_to_string(ota_state: u32) -> &'static str {
@@ -221,7 +223,7 @@ fn critical_section(
         info!("Setting boot partition");
         esp!(esp_ota_set_boot_partition(&partition))?;
         info!("Updating current version");
-        write("/sd/firmware/current", target_version)?;
+        set_current_version(&target_version)?;
     }
     Ok(())
 }

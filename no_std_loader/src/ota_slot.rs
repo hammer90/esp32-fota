@@ -3,11 +3,9 @@ use esp_bootloader_esp_idf::partitions::{
 };
 use esp_hal::peripherals::FLASH;
 use esp_storage::{FlashStorage, FlashStorageError};
+use fota_utils::ota_data::{self, OTA_DATA_LEN, SECTOR_LEN};
 use log::{info, warn};
-use no_std_loader::{
-    ota_data::{self, OTA_DATA_LEN, SECTOR_LEN},
-    update::FirmwareSlot,
-};
+use no_std_loader::update::FirmwareSlot;
 
 const TYPE_APP: u8 = 0;
 const TYPE_DATA: u8 = 1;

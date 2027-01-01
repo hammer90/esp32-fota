@@ -14,6 +14,7 @@ But when there is anyway a µSD card attached, why not use this to store differe
 
 - fota_utils
   - utils to write+validate firmware images
+  - optional features for no_std: firmware directory on SD cards (`embedded-fatfs`) and boot selection (`ota-data`)
 - firmware/loader
   - the actual firmware loader crate
   - it mounts the SD cards
@@ -26,6 +27,13 @@ But when there is anyway a µSD card attached, why not use this to store differe
   - small sample implementation with a simple single threaded REST server
 - firmware/axum-server
   - small sample implementation with a axum REST server
+- no_std_server
+  - experimental sibling of firmware/axum-server based on esp-hal and the async no_std web framework [picoserve](https://crates.io/crates/picoserve)
+  - same REST API and `/SD/config/wifi.ron`, but a much smaller image
+- no_std_sdcard
+  - mounts FAT32 formatted SD cards without ESP-IDF, also contains a simulated card for tests on the host
+- esp_idf_style_logger
+  - logger for esp-hal based firmware with the output format of ESP-IDF
 
 ## Flashing
 
@@ -42,7 +50,12 @@ Hints:
   - this setup allows rollbacks of the OTA partition by just replacing the content /SD/firmware/target without USB flashing
 - the firmware should allow new firmware updates even if some other peripherals fail, a camera is not essential for this...
 
-## no_std loader
+## no_std firmware
+
+no_std_loader and no_std_server are standalone crates without a common workspace.
+Cargo would merge the features of their dependencies, but the server needs a heap and the loader does not have one.
+
+### Loader
 
 The no_std loader is not part of the firmware workspace, but still uses its bootloader.
 So build the firmware workspace once before running this from /no_std_loader:
@@ -58,8 +71,16 @@ Hints:
 - use `no_std_loader/partitions.csv` when generating images larger than 3MB
 - without a valid image in the ota partition the loader retries every 10s, this leaves time to re-insert the SD card
 
-Everything not touching the hardware is tested on the host, run this from the top level folder (`no_std_loader/.cargo/config.toml` selects the ESP32 target otherwise):
+### Server
+
+See [no_std_server/README.md](no_std_server/README.md), both loaders can flash its image.
+
+### Tests
+
+Everything not touching the hardware is tested on the host, run this from the top level folder (the `.cargo/config.toml` of the crates selects the ESP32 target otherwise):
 
 ```bash
 cargo test --manifest-path no_std_loader/Cargo.toml --no-default-features
+cargo test --manifest-path no_std_server/Cargo.toml --no-default-features
+cargo test --manifest-path no_std_sdcard/Cargo.toml --features simulated
 ```

@@ -4,6 +4,9 @@
 			"path": "."
 		},
 		{
+			"path": "esp_idf_style_logger"
+		},
+		{
 			"path": "firmware/axum-server"
 		},
 		{
@@ -17,13 +20,21 @@
 		},
 		{
 			"path": "no_std_loader"
+		},
+		{
+			"path": "no_std_sdcard"
+		},
+		{
+			"path": "no_std_server"
 		}
 	],
 	"settings": {
 		"rust-analyzer.linkedProjects": [
 			"./firmware/Cargo.toml",
 			"./fota_utils/Cargo.toml",
-			"./no_std_loader/Cargo.toml"
+			"./no_std_loader/Cargo.toml",
+			"./no_std_sdcard/Cargo.toml",
+			"./no_std_server/Cargo.toml"
 		],
 		"rust-analyzer.showUnlinkedFileNotification": false
 	}

@@ -42,8 +42,18 @@ jobs:
           cargo clippy --all-targets --all-features -- --deny warnings
           cargo clippy --all-targets --no-default-features -- --deny warnings
 
+      - name: Check no_std_sdcard
+        working-directory: no_std_sdcard
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --features simulated -- --deny warnings
+          cargo test --features simulated
+
       - name: Test no_std_loader
         run: cargo test --locked --manifest-path no_std_loader/Cargo.toml --no-default-features
+
+      - name: Test no_std_server
+        run: cargo test --locked --manifest-path no_std_server/Cargo.toml --no-default-features
 
       # Not using esp-rs/xtensa-toolchain, its downloads fail now and then and an action cannot be retried
       - name: Install Rust for Xtensa
@@ -89,6 +99,10 @@ jobs:
         working-directory: firmware
         run: cargo build --locked --workspace
 
+      - name: Check esp_idf_style_logger formatting
+        working-directory: esp_idf_style_logger
+        run: cargo fmt --check
+
       - name: Check no_std_loader formatting
         working-directory: no_std_loader
         run: cargo fmt --check
@@ -106,7 +120,24 @@ jobs:
           espflash save-image --partition-table partitions.csv --target-app-partition factory
           --chip esp32 target/xtensa-esp32-none-elf/release/no_std_loader no_std_loader.bin
 
-      # The fota_utils tests verify the images of both servers
+      - name: Check no_std_server formatting
+        working-directory: no_std_server
+        run: cargo fmt --check
+
+      - name: Check no_std_server clippy and build
+        working-directory: no_std_server
+        run: |
+          source "$RUNNER_TEMP/esp-exports.sh"
+          cargo clippy --locked --release -- --deny warnings
+          cargo build --locked --release
+
+      # The fota_utils tests verify the images of all servers
+      - name: Generate no_std_server image
+        working-directory: no_std_server
+        run: >
+          espflash save-image --partition-table ../no_std_loader/partitions.csv --target-app-partition ota_0
+          --chip esp32 target/xtensa-esp32-none-elf/release/no_std_server no_std_server.bin
+
       - name: Generate server image
         working-directory: firmware/server
         run: >

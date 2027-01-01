@@ -3,6 +3,9 @@ use sha2::{Digest, Sha256};
 
 use crate::FotaImageError;
 
+/// Recommended length of the chunks when reading images, a flash sector and multiple SD card blocks.
+pub const CHUNK_LEN: usize = 4096;
+
 const HASH_LEN: usize = 32;
 
 /// Validates an app image chunk by chunk, the last 32 bytes of an image are the SHA-256 of everything before.

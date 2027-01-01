@@ -75,6 +75,18 @@ fn real_axum_server() {
 }
 
 #[test]
+fn real_no_std_server() {
+    let mut file = OpenOptions::new()
+        .read(true)
+        .open("../no_std_server/no_std_server.bin")
+        .unwrap();
+
+    let result = verify_image_read(&mut file);
+
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
 fn invalid_hash() {
     let mut file = OpenOptions::new()
         .read(true)

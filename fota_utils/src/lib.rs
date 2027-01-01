@@ -1,10 +1,15 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
+#[cfg(feature = "embedded-fatfs")]
+pub mod fatfs;
 mod image;
+#[cfg(feature = "ota-data")]
+pub mod ota_data;
+pub mod paths;
 #[cfg(feature = "std")]
 mod sd_card;
 
-pub use image::ImageVerifier;
+pub use image::{ImageVerifier, CHUNK_LEN};
 #[cfg(feature = "std")]
 pub use sd_card::*;
 

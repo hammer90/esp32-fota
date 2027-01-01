@@ -1,12 +1,11 @@
-mod common;
-
-use common::{FAT32_LBA, LINUX, MemoryCard};
 use embassy_futures::block_on;
+use embedded_fatfs::NullTimeProvider;
 use embedded_hal_async::delay::DelayNs;
 use fota_utils::{FotaImageError, ImageVerifier};
-use no_std_loader::{
-    sd_card::{MountError, mount_first_fat32_partition},
-    update::{FirmwareSlot, Outcome, UpdateError, boot_target_version},
+use no_std_loader::update::{FirmwareSlot, Outcome, UpdateError, boot_target_version};
+use no_std_sdcard::{
+    mount_first_fat32_partition,
+    simulated::{FAT32_LBA, LINUX, MemoryCard},
 };
 
 const VALID_IMAGE: &[u8] = include_bytes!("../../fota_utils/tests/assets/fourbytes.bin");
@@ -114,7 +113,9 @@ struct Run {
 fn run(card: &mut MemoryCard, slot: &mut MemorySlot) -> Run {
     let mut delay = RecordedDelay::default();
     let result = block_on(async {
-        let volume = mount_first_fat32_partition(card).await.unwrap();
+        let volume = mount_first_fat32_partition(card, NullTimeProvider::new())
+            .await
+            .unwrap();
         boot_target_version(&volume, slot, &mut delay)
             .await
             .map_err(|e| match e {
@@ -347,24 +348,4 @@ fn first_fat32_partition_is_used() {
     card.write_file("firmware/versions/v2", VALID_IMAGE);
 
     assert_updated(&mut card, "v2", VALID_IMAGE);
-}
-
-#[test]
-fn card_without_fat32_partition_is_rejected() {
-    let mut card = MemoryCard::new(8);
-    card.write_partition_table(&[(LINUX, 2048, 200_000)]);
-
-    let result = block_on(mount_first_fat32_partition(card));
-
-    assert!(matches!(result, Err(MountError::NoFat32Partition)));
-}
-
-#[test]
-fn card_without_partition_table_is_rejected() {
-    let result = block_on(mount_first_fat32_partition(MemoryCard::new(8)));
-
-    assert!(matches!(
-        result,
-        Err(MountError::PartitionTable(mbrman::Error::InvalidSignature))
-    ));
 }

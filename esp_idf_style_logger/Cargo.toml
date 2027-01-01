@@ -1,0 +1,12 @@
+[package]
+name = "esp_idf_style_logger"
+version = "0.1.0"
+authors = ["hammer90 <hammer90@users.noreply.github.com>"]
+edition = "2024"
+rust-version = "1.96"
+description = "Logger for esp-hal based firmware, the output looks like the one of ESP-IDF"
+
+[dependencies]
+esp-hal = { version = "1.2.3", features = ["esp32", "unstable"] }
+esp-println = { version = "0.18.0", features = ["esp32"] }
+log = "0.4.34"

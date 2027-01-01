@@ -1,20 +1,19 @@
+use crate::BLOCK_LEN;
 use embedded_hal_async::delay::DelayNs;
 use esp_hal::{
     Async,
-    delay::Delay,
     gpio::{Input, InputConfig, InputPin, Pull},
     peripherals::{GPIO2, GPIO4, GPIO12, GPIO13, GPIO14, GPIO15, SDHOST},
     sdmmc::{BusWidth, Config, ConfigError, SdHostController, Slot, SlotConfig},
 };
 use log::info;
-use no_std_loader::sd_card::BLOCK_LEN;
 use sdio::{Addressable, BlockDevice, MmcError, sd::Card};
 
 const HOST_SLOT: u8 = 1;
 const IDENTIFICATION_FREQUENCY_HZ: u32 = 400_000;
 const CARD_FREQUENCY_HZ: u32 = 20_000_000;
 
-pub type SdCard<'d> = BlockDevice<Card, Slot<'d, HOST_SLOT, Async>, BusyWaitDelay, BLOCK_LEN>;
+pub type SdCard<'d, W> = BlockDevice<Card, Slot<'d, HOST_SLOT, Async>, W, BLOCK_LEN>;
 
 pub struct SdPins<'d> {
     pub cmd: GPIO15<'d>,
@@ -41,32 +40,22 @@ fn pull_up(pin: impl InputPin) {
     Input::new(pin, InputConfig::default().with_pull(Pull::Up));
 }
 
-pub struct BusyWaitDelay;
-
-impl DelayNs for BusyWaitDelay {
-    async fn delay_ns(&mut self, ns: u32) {
-        embedded_hal::delay::DelayNs::delay_ns(&mut Delay::new(), ns);
-    }
-}
-
 pub fn new_controller(sd_host: SDHOST<'_>) -> Result<SdHostController<'_>, ConfigError> {
     SdHostController::new(sd_host, Config::default())
 }
 
 #[derive(Debug)]
 pub enum SdHostError {
-    #[expect(dead_code, reason = "only printed")]
     Slot(ConfigError),
-    #[expect(dead_code, reason = "only printed")]
     Bus(esp_hal::sdmmc::Error),
-    #[expect(dead_code, reason = "only printed")]
     Card(MmcError),
 }
 
-pub async fn open_card<'d>(
+pub async fn open_card<'d, W: DelayNs>(
     controller: &'d SdHostController<'_>,
     mut pins: SdPins<'d>,
-) -> Result<SdCard<'d>, SdHostError> {
+    delay: W,
+) -> Result<SdCard<'d, W>, SdHostError> {
     pins.pull_up();
     let mut slot = controller
         .slot::<HOST_SLOT>(SlotConfig::default())
@@ -81,7 +70,7 @@ pub async fn open_card<'d>(
     slot.set_bus_low_level(BusWidth::Bit1, IDENTIFICATION_FREQUENCY_HZ)
         .map_err(SdHostError::Bus)?;
 
-    let card = BlockDevice::new_sd_card(slot.into_async(), CARD_FREQUENCY_HZ, BusyWaitDelay)
+    let card = BlockDevice::new_sd_card(slot.into_async(), CARD_FREQUENCY_HZ, delay)
         .await
         .map_err(SdHostError::Card)?;
     info!(
