@@ -6,7 +6,7 @@ mod sd_host;
 
 use embassy_futures::block_on;
 use esp_backtrace as _;
-use esp_hal::{clock::CpuClock, peripherals::SDHOST, system::software_reset};
+use esp_hal::{clock::CpuClock, delay::Delay, peripherals::SDHOST, system::software_reset};
 use log::{error, info};
 use no_std_loader::{
     sd_card::mount_first_fat32_partition,
@@ -14,6 +14,9 @@ use no_std_loader::{
 };
 use ota_slot::OtaSlot;
 use sd_host::{BusyWaitDelay, SdPins};
+
+const RETRY_DELAY_SECONDS: u32 = 10;
+const UART_FLUSH_MILLIS: u32 = 20;
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -35,18 +38,32 @@ fn main() -> ! {
         d3: peripherals.GPIO13,
     };
 
-    match OtaSlot::new(peripherals.FLASH) {
+    let is_image_selected = match OtaSlot::new(peripherals.FLASH) {
         Ok(mut slot) => {
             match block_on(update_from_sd_card(peripherals.SDHOST, sd_pins, &mut slot)) {
-                Some(outcome) => info!("{:?}", outcome),
-                None => boot_flashed_image(&mut slot),
+                Some(outcome) => {
+                    info!("{:?}", outcome);
+                    true
+                }
+                None => select_flashed_image(&mut slot),
             }
         }
-        Err(e) => error!("failed to find the OTA partition: {:?}", e),
-    }
+        Err(e) => {
+            error!("failed to find the OTA partition: {:?}", e);
+            false
+        }
+    };
 
-    info!("all done");
-    software_reset()
+    if is_image_selected {
+        info!("all done");
+    } else {
+        info!(
+            "nothing to boot, check the SD card, next try in {}s",
+            RETRY_DELAY_SECONDS
+        );
+        Delay::new().delay_millis(RETRY_DELAY_SECONDS * 1000);
+    }
+    restart()
 }
 
 async fn update_from_sd_card(
@@ -71,18 +88,24 @@ async fn update_from_sd_card(
         .ok()
 }
 
-fn boot_flashed_image(slot: &mut OtaSlot<'_>) {
+fn select_flashed_image(slot: &mut OtaSlot<'_>) -> bool {
     if !slot.holds_bootable_image() {
         error!("the OTA partition does not contain a valid image");
-        return;
+        return false;
     }
     info!("falling back to the already flashed image");
-    if let Err(e) = slot.select_for_next_boot() {
-        error!("failed to set boot partition: {:?}", e);
-    }
+    slot.select_for_next_boot()
+        .inspect_err(|e| error!("failed to set boot partition: {:?}", e))
+        .is_ok()
+}
+
+fn restart() -> ! {
+    // A reset discards the log output which is still in the UART FIFO
+    Delay::new().delay_millis(UART_FLUSH_MILLIS);
+    software_reset()
 }
 
 #[unsafe(no_mangle)]
 fn custom_halt() -> ! {
-    software_reset()
+    restart()
 }

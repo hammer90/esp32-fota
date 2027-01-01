@@ -56,6 +56,7 @@ Hints:
 - it comes with its own partition table, the ota partition starts at another offset than the one of firmware/loader.
   After switching between the loaders the target firmware is flashed again from the SD card.
 - use `no_std_loader/partitions.csv` when generating images larger than 3MB
+- without a valid image in the ota partition the loader retries every 10s, this leaves time to re-insert the SD card
 
 Everything not touching the hardware is tested on the host, run this from the top level folder (`no_std_loader/.cargo/config.toml` selects the ESP32 target otherwise):
 

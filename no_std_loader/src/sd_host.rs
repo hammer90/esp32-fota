@@ -2,6 +2,7 @@ use embedded_hal_async::delay::DelayNs;
 use esp_hal::{
     Async,
     delay::Delay,
+    gpio::{Input, InputConfig, InputPin, Pull},
     peripherals::{GPIO2, GPIO4, GPIO12, GPIO13, GPIO14, GPIO15, SDHOST},
     sdmmc::{BusWidth, Config, ConfigError, SdHostController, Slot, SlotConfig},
 };
@@ -22,6 +23,22 @@ pub struct SdPins<'d> {
     pub d1: GPIO4<'d>,
     pub d2: GPIO12<'d>,
     pub d3: GPIO13<'d>,
+}
+
+impl SdPins<'_> {
+    // The ESP32 starts with pull-downs on the data pins and the SDMMC driver keeps them,
+    // but a card seeing a low D3 while it is reset switches to SPI mode until its next power cycle
+    fn pull_up(&mut self) {
+        pull_up(self.cmd.reborrow());
+        pull_up(self.d0.reborrow());
+        pull_up(self.d1.reborrow());
+        pull_up(self.d2.reborrow());
+        pull_up(self.d3.reborrow());
+    }
+}
+
+fn pull_up(pin: impl InputPin) {
+    Input::new(pin, InputConfig::default().with_pull(Pull::Up));
 }
 
 pub struct BusyWaitDelay;
@@ -48,8 +65,9 @@ pub enum SdHostError {
 
 pub async fn open_card<'d>(
     controller: &'d SdHostController<'_>,
-    pins: SdPins<'d>,
+    mut pins: SdPins<'d>,
 ) -> Result<SdCard<'d>, SdHostError> {
+    pins.pull_up();
     let mut slot = controller
         .slot::<HOST_SLOT>(SlotConfig::default())
         .map_err(SdHostError::Slot)?
